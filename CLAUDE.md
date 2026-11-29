@@ -143,8 +143,40 @@ place 1 ──< N visit 1 ──< N photo
 ## Backend
 
 - Proyecto en `backend/`, generado con Spring Initializr. Paquete base `com.borjalopez.diarioviajes`.
-- Dependencias: Spring Web MVC, Spring Data JPA, PostgreSQL Driver, Flyway (+ `flyway-database-postgresql`), Validation y `hibernate-spatial` (añadida a mano, sin versión: la gestiona el parent de Spring Boot).
+- Dependencias: Spring Web MVC, Spring Data JPA, PostgreSQL Driver, Flyway (+ `flyway-database-postgresql`), Validation, `hibernate-spatial` y Lombok (estas dos añadidas a mano, sin versión: la gestiona el parent de Spring Boot; Lombok también declarado en `annotationProcessorPaths` del `maven-compiler-plugin`).
 - IDE: VS Code con *Extension Pack for Java* y *Spring Boot Extension Pack*.
+- Borja viene de JDBC en el trabajo; JPA/Hibernate es nuevo para él: explicar con ejemplos y comparando con JDBC.
+
+### Estructura y convenciones de código
+- **Paquetes por funcionalidad**: `place/`, `visit/`, `photo/` (pendiente), y `common/` para lo compartido. Dentro de cada uno: entidad, repositorio, servicio, controller, excepción `XxxNotFoundException` y subpaquete `dto/`.
+- **Entidades JPA**: Lombok `@Getter @Setter @NoArgsConstructor`, **nunca `@Data`** (equals/hashCode/toString con todos los campos da problemas con Hibernate). Nombres de campo en camelCase: Spring los traduce a snake_case solo.
+- **Relaciones**: solo en el lado N (`@ManyToOne(fetch = FetchType.LAZY, optional = false)` + `@JoinColumn`), siempre `LAZY` (por defecto sería `EAGER`). Sin colecciones `@OneToMany` por ahora.
+- **Tipos SQL ↔ Java**: `smallint` → `Short`; `char(2)` → `String` con `@JdbcTypeCode(SqlTypes.CHAR) @Column(length = 2)`; `geometry(Point, 4326)` → `org.locationtech.jts.geom.Point` (JTS, no geolatte); `date` → `LocalDate`; `timestamp` → `LocalDateTime`; `timestamptz` → `Instant`; columnas `text` + `CHECK` de valores fijos → enum con `@Enumerated(EnumType.STRING)`.
+- **`created_at`**: `@CreationTimestamp @Column(updatable = false)`. Hibernate inserta todas las columnas, así que los `DEFAULT` de la BD no se aplican: los booleanos `NOT NULL DEFAULT false` se mapean como `boolean` primitivo.
+- **Repositorios**: interfaces que extienden `JpaRepository<Entidad, Long>`; consultas por nombre de método (*derived queries*) y `@Query` nativa para lo espacial.
+- **Servicios**: clases concretas, sin interfaz (la interfaz se reserva para cuando haya varias implementaciones reales, p. ej. almacenamiento de fotos). Inyección por constructor con `@RequiredArgsConstructor`. `@Transactional(readOnly = true)` en la clase y `@Transactional` en los métodos que escriben (siempre `org.springframework.transaction.annotation.Transactional`, no el de `jakarta`).
+- **DTOs**: `record` en `dto/` (`XxxRequest` con anotaciones de validación, `XxxResponse` sin ellas). El servicio recibe y devuelve DTOs; la entidad nunca sale del servicio (evita `LazyInitializationException` con `open-in-view: false` y controla qué expone la API). Coordenadas hacia fuera como `latitude`/`longitude`, nunca el `Point`.
+- **Controllers**: sin lógica, solo delegan en el servicio. `@Valid` en cada `@RequestBody`. Códigos: 201 al crear, 204 al borrar, 404 vía `@ResponseStatus` en las excepciones `XxxNotFoundException`.
+- **Normalización en el servicio**: `countryCode` a mayúsculas (`Locale.ROOT`); `visitDate` según `datePrecision` (`withDayOfMonth(1)` / `withDayOfYear(1)`).
+- En JTS, `new Coordinate(longitud, latitud)` y `getX()` = longitud, `getY()` = latitud. Puntos creados con un `GeometryFactory` con SRID 4326.
+
+### API REST (estado actual)
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/places` | Listar lugares |
+| GET | `/api/places/{id}` | Ver un lugar |
+| POST | `/api/places` | Crear lugar |
+| PUT | `/api/places/{id}` | Actualizar lugar (reemplazo completo) |
+| DELETE | `/api/places/{id}` | Borrar lugar |
+| GET | `/api/places/{placeId}/visits` | Visitas de un lugar (más recientes primero) |
+| POST | `/api/places/{placeId}/visits` | Crear visita en un lugar |
+| GET | `/api/visits/{id}` | Ver una visita |
+| PUT | `/api/visits/{id}` | Actualizar visita |
+| DELETE | `/api/visits/{id}` | Borrar visita |
+
+Diseño de rutas: lo que depende de un padre se crea y lista anidado (`/api/places/{placeId}/visits`); una vez creado, se accede por su propio id (`/api/visits/{id}`). Una visita no se puede mover de lugar con `PUT`.
+
+Pruebas manuales con **Postman**.
 
 ### Configuración (`src/main/resources/`)
 - `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `hibernate.jdbc.time_zone: UTC`.
@@ -164,10 +196,11 @@ place 1 ──< N visit 1 ──< N photo
 3. En la misma terminal: `.\mvnw.cmd spring-boot:run`. Correcto si aparece `Successfully applied N migrations` (o `Schema "public" is up to date`) y `Started DiarioViajesApplication`. Parar con `Ctrl+C`.
 - `.\mvnw.cmd compile` compila sin arrancar. `test` y `package` ejecutan el test `contextLoads`, que necesita BD (pendiente de resolver con Testcontainers).
 
-### Pendiente en el backend
-- Organización de paquetes (por capas vs por funcionalidad): a decidir por Borja antes de la primera entidad.
-- Lombok sí/no.
-- CORS (cuando el front llame a la API), tests con Testcontainers + imagen PostGIS.
+### Pendiente en el backend (por orden)
+1. **Manejo de errores** (`@RestControllerAdvice` en `common/`): 409 al borrar un lugar con visitas (ahora el `ON DELETE RESTRICT` acaba en 500 por `DataIntegrityViolationException`) y 400 indicando qué campo falló la validación.
+2. **Endpoint GeoJSON** para el mapa.
+3. **`photo`**: entidad, subida con EXIF, miniaturas, almacenamiento tras una interfaz, cambio de portada.
+4. CORS (cuando el front llame a la API), tests con Testcontainers + imagen PostGIS, `.env` local para no cargar la contraseña a mano en cada terminal.
 
 ## Fotos
 
@@ -180,7 +213,7 @@ place 1 ──< N visit 1 ──< N photo
 
 1. **Infraestructura:** ✅ PostGIS en el NUC funcionando.
 2. **Base de datos:** ✅ esquema v1 (`place`, `visit`, `photo`) diseñado por Borja, revisado con Claude y probado en pgAdmin (restricciones verificadas).
-3. **Backend:** 🚧 proyecto creado, configurado y conectado a la BD con Flyway. Falta: CRUD de lugares, subida de fotos con EXIF y miniaturas, endpoint GeoJSON.
+3. **Backend:** 🚧 proyecto creado, configurado y conectado a la BD con Flyway. ✅ CRUD de lugares y de visitas (probados con Postman). Falta: manejo de errores, endpoint GeoJSON, fotos (subida con EXIF y miniaturas).
 4. **Frontend:** mapa con pines, panel de ficha y galería, formulario de alta.
 5. **Despliegue** en el NUC (contenedores en la red `backend`) y acceso desde el móvil como PWA.
 6. **Extras** y copias de seguridad.
@@ -209,10 +242,11 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 - Portada de visita con `is_cover` + índice único parcial; el cambio de portada lo gestiona el backend.
 - Backend: Java 21, Spring Boot 4.2, Maven. Migraciones con Flyway (funcionando, esquema en v3).
 - Configuración por perfiles (`dev` por defecto, `prod` para el NUC) y contraseña siempre por variable de entorno.
+- Backend organizado por funcionalidad; Lombok sí (sin `@Data` en entidades); servicios sin interfaz; DTOs como `record`; relaciones `LAZY`.
+- API con rutas mixtas (anidadas para crear/listar hijos, planas por id para el resto).
 
 **Pendientes**
 - PWA vs React Native.
 - `trip` y `tag` (fuera de la v1).
 - Almacenamiento de fotos (disco local vs S3/MinIO).
-- Organización de paquetes del backend y uso de Lombok.
 - Autenticación (uso personal vs compartido con otras personas).
