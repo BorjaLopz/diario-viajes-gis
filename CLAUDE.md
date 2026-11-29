@@ -94,15 +94,51 @@ Para administrar la base de datos en desarrollo: pgAdmin en el PC de Borja, a tr
 
 ---
 
-## Modelo de datos (BORRADOR: lo diseña Borja)
+## Modelo de datos (v1, diseñado por Borja y validado con datos de prueba)
 
-Solo orientativo. Borja escribe el esquema SQL y Claude lo revisa. Puntos a tener en cuenta:
+Scripts en `db/V1/` (se ejecutan en orden numérico; pasarán a Flyway al montar el backend).
 
-- Entidades previstas: **lugar** (`place`), **foto** (`photo`), **etiqueta** (`tag`), y posiblemente **visita** (`visit`) si un mismo lugar se visita varias veces, y **viaje** (`trip`) para agrupar.
-- Geometrías en **EPSG:4326** (`geometry(Point, 4326)`), con índice **GIST**.
-- **Fechas imprecisas:** al registrar visitas antiguas puede que solo se conozca el año o el mes. Decidir cómo modelarlo (fecha + precisión, o rango).
-- Las fotos pueden tener su propia posición y fecha (EXIF), distinta de la del lugar.
-- Las fotos **no se guardan en la base de datos**: solo su ruta/metadatos.
+```
+place 1 ──< N visit 1 ──< N photo
+```
+
+### `place`: el sitio
+- Granularidad libre: un `place` puede ser una ciudad ("Lisboa") o un punto concreto ("Torre de Belém"). El detalle fino lo dan las fotos, que tienen su propio GPS.
+- `name` obligatorio; `city` opcional (playas, montañas... no tienen ciudad); `country_code` ISO 3166-1 alfa-2 (`char(2)`), en el futuro se rellenará automáticamente a partir de `geom` (geocodificación inversa o polígonos de países en PostGIS), pero se sigue guardando.
+- `geom geometry(Point, 4326)` obligatorio, con índice GIST.
+- `favorite` y `wishlist`: booleanos independientes, `NOT NULL DEFAULT false`. Un lugar sin visitas es válido (wishlist), y un lugar visitado también puede estar en la wishlist ("quiero volver").
+- `notes`: notas generales del lugar (p. ej. por qué quiero ir), distintas de las de cada visita.
+
+### `visit`: cada vez que fui
+- `place_id` obligatorio, `ON DELETE RESTRICT`, con índice.
+- Valoración (`rating` 1–5, opcional) y notas van en la visita, no en el lugar: cada visita puede ser muy distinta. Una nota media del lugar se calcularía, no se guarda.
+- **Fechas imprecisas:** fecha única `visit_date` (sin rango inicio/fin) + `date_precision` (`DAY` / `MONTH` / `YEAR`, `text` con `CHECK`, no `ENUM`). Convenio: si solo se conoce el mes se guarda el día 1; si solo el año, el 1 de enero. La restricción `visit_date_matches_precision` lo garantiza en la BD.
+- Sin campo de nombre (el nombre lo tiene el lugar; agrupar por viaje será `trip`).
+
+### `photo`: archivos de cada visita
+- `visit_id` obligatorio (no existen fotos sin visita), `ON DELETE RESTRICT`, con índice. Se usa `RESTRICT` porque la BD no sabe nada de los archivos en disco: el backend debe borrar archivo y fila antes de borrar la visita.
+- `file_path` relativo (no absoluto) y único; el nombre lo genera el backend (p. ej. UUID). `thumbnail_path` opcional (puede generarse después).
+- Metadatos: `original_filename`, `mime_type` (obligatorio), `size_bytes`, `width`, `height`.
+- EXIF, todo opcional: `geom` (Point 4326, índice GIST) y `taken_at`. `taken_at` es `timestamp` **sin** zona a propósito: el EXIF guarda la hora local de donde se hizo la foto. `created_at` (fecha de subida) sí es `timestamptz`.
+- **Portada:** `is_cover boolean`, elegida por Borja. Índice único parcial `photo_one_cover_per_visit_idx` (`WHERE is_cover`) para que haya como mucho una por visita. Si ninguna está marcada, el front usa la primera foto.
+
+### Convenciones del esquema
+- IDs `bigint GENERATED ALWAYS AS IDENTITY` (no `SERIAL`).
+- `created_at timestamptz NOT NULL DEFAULT now()` en todas las tablas.
+- Índice en cada clave foránea (PostgreSQL no los crea automáticamente).
+- Restricciones con nombre explícito cuando son de tabla, para que los errores se entiendan.
+- Patrón general: el backend valida y normaliza ("amable"); la BD garantiza con restricciones (red de seguridad).
+- En PostGIS, `ST_MakePoint(longitud, latitud)`: **primero la longitud**.
+
+### Fuera de la v1 (se pueden añadir después sin romper nada)
+- `trip` (viaje): columna opcional `trip_id` en `visit`.
+- `tag` (etiquetas): tabla `tag` + tabla intermedia (relación N:M).
+
+### Tareas para el backend derivadas del modelo
+- Normalizar `visit_date` según `date_precision` antes de guardar (p. ej. `2014-08-15` + `MONTH` → `2014-08-01`). El usuario puede introducir solo año o año-mes; la BD nunca recibe fechas incompletas.
+- Cambiar la portada en una única transacción: primero quitar `is_cover` a la actual de la visita y después marcar la nueva (en ese orden, por el índice único). Lógica en la capa de servicio, no con triggers.
+- Al borrar una foto o una visita, borrar también los archivos del disco (original y miniatura).
+- Alta de una foto con creación automática de lugar a partir del EXIF: crear `place`, `visit` y `photo` en una misma transacción.
 
 ## Fotos
 
@@ -114,7 +150,7 @@ Solo orientativo. Borja escribe el esquema SQL y Claude lo revisa. Puntos a tene
 ## Plan de trabajo (por fases)
 
 1. **Infraestructura:** ✅ PostGIS en el NUC funcionando.
-2. **Base de datos:** esquema SQL (`place`, `photo`, ...) diseñado por Borja y revisado con Claude.
+2. **Base de datos:** ✅ esquema v1 (`place`, `visit`, `photo`) diseñado por Borja, revisado con Claude y probado en pgAdmin (restricciones verificadas).
 3. **Backend:** CRUD de lugares, subida de fotos con EXIF y miniaturas, endpoint GeoJSON.
 4. **Frontend:** mapa con pines, panel de ficha y galería, formulario de alta.
 5. **Despliegue** en el NUC (contenedores en la red `backend`) y acceso desde el móvil como PWA.
@@ -128,7 +164,7 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 
 - Código y nombres de variables/tablas en **inglés**; documentación y comentarios explicativos en **español**.
 - Cambios pequeños y commits frecuentes, con mensajes claros.
-- Migraciones de base de datos versionadas (herramienta a decidir por Borja, p. ej. Flyway o Liquibase).
+- Migraciones de base de datos versionadas. Por ahora scripts numerados en `db/V1/` ejecutados a mano en pgAdmin; previsto pasar a Flyway (`V<n>__<descripcion>.sql` en `src/main/resources/db/migration/`). Regla: una migración ya aplicada no se edita nunca, se crea una nueva.
 - No subir nunca al repositorio: `.env`, contraseñas, claves ni fotos reales.
 
 ## Decisiones tomadas / pendientes
@@ -138,10 +174,14 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 - Todo alojado en el NUC propio, con Docker.
 - Base de datos independiente para este proyecto.
 - Borja programa; Claude supervisa.
+- Modelo de datos v1: `place` / `visit` / `photo` (detalle en la sección "Modelo de datos").
+- Fechas imprecisas: fecha única + precisión (`DAY` / `MONTH` / `YEAR`).
+- Wishlist y favoritos como booleanos en `place`.
+- Portada de visita con `is_cover` + índice único parcial; el cambio de portada lo gestiona el backend.
 
 **Pendientes**
 - PWA vs React Native.
-- Modelo de datos definitivo (visitas, viajes, fechas imprecisas).
+- `trip` y `tag` (fuera de la v1).
 - Almacenamiento de fotos (disco local vs S3/MinIO).
-- Herramienta de migraciones.
+- Herramienta de migraciones (Flyway previsto, se confirma al montar el backend).
 - Autenticación (uso personal vs compartido con otras personas).
