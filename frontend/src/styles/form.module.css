@@ -1,0 +1,62 @@
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin-top: 1rem;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	color: #444;
+	font-size: 0.9rem;
+}
+
+.field input,
+.field select,
+.field textarea {
+	padding: 0.5rem;
+	border: 1px solid #ccc;
+	border-radius: 0.375rem;
+	color: #222;
+	font: inherit;
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.error {
+	margin: 0;
+	color: #b23a17;
+}
+
+.actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+}
+
+.actions button {
+	padding: 0.5rem 1rem;
+	border: 1px solid #ccc;
+	border-radius: 0.375rem;
+	background: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+
+.actions button[type="submit"] {
+	border-color: #e4572e;
+	background: #e4572e;
+	color: #fff;
+}
+
+.actions button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}

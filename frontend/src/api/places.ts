@@ -1,10 +1,13 @@
-import type { Place } from "../types/place";
+import type { Place, PlaceRequest } from "../types/place";
+import { apiRequest } from "./client";
 
-export async function fetchPlaces(): Promise<Place[]> {
-	const response = await fetch("/api/places");
-	if (!response.ok) {
-		throw new Error(`Error al cargar los lugares: ${response.status}`);
-	}
+export function fetchPlaces(): Promise<Place[]> {
+	return apiRequest<Place[]>("/api/places");
+}
 
-	return (await response.json()) as Place[];
+export function createPlace(request: PlaceRequest): Promise<Place> {
+	return apiRequest<Place>("/api/places", {
+		method: "POST",
+		body: JSON.stringify(request),
+	});
 }

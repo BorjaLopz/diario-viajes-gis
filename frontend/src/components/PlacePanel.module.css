@@ -1,0 +1,40 @@
+.badges {
+	display: flex;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+.badge {
+	padding: 0.125rem 0.5rem;
+	border-radius: 999px;
+	background: #fde8e1;
+	color: #b23a17;
+	font-size: 0.8rem;
+}
+
+.notes {
+	margin: 1rem 0 0;
+	white-space: pre-line;
+}
+
+.sectionHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 1.5rem 0 0.5rem;
+}
+
+.sectionTitle {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.addButton {
+	padding: 0;
+	border: none;
+	background: none;
+	color: #e4572e;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}

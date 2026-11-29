@@ -21,3 +21,7 @@ body,
 	border: 1px solid #e4572e;
 	border-radius: 0.5rem;
 }
+
+body {
+	font-family: system-ui, sans-serif;
+}

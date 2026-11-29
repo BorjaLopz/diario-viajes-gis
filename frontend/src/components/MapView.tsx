@@ -9,13 +9,15 @@ import VectorLayer from "ol/layer/Vector";
 import OSM from "ol/source/OSM";
 import VectorSource from "ol/source/Vector";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
-import { fromLonLat } from "ol/proj";
+import { fromLonLat, toLonLat } from "ol/proj";
 import "ol/ol.css";
 import type { Place } from "../types/place";
 
 // [longitud, latitud]: centro de la península
 const INITIAL_CENTER: [number, number] = [-3.7, 40.4];
 const INITIAL_ZOOM = 5;
+// Margen en píxeles alrededor del pin que cuenta como clic (útil en el móvil)
+const HIT_TOLERANCE = 6;
 
 const PIN_STYLE = new Style({
 	image: new CircleStyle({
@@ -27,19 +29,22 @@ const PIN_STYLE = new Style({
 
 interface MapViewProps {
 	places: Place[];
+	onPinClick: (placeId: number) => void;
+	onMapClick: (latitude: number, longitude: number) => void;
 }
 
-function MapView({ places }: MapViewProps): JSX.Element {
+function MapView({ places, onPinClick, onMapClick }: MapViewProps): JSX.Element {
 	const mapElementRef = useRef<HTMLDivElement>(null);
 	const [vectorSource] = useState(() => new VectorSource());
 
 	useEffect(() => {
-		if (!mapElementRef.current) {
+		const mapElement = mapElementRef.current;
+		if (!mapElement) {
 			return;
 		}
 
 		const map = new OlMap({
-			target: mapElementRef.current,
+			target: mapElement,
 			layers: [
 				new TileLayer({ source: new OSM() }),
 				new VectorLayer({ source: vectorSource, style: PIN_STYLE }),
@@ -50,19 +55,39 @@ function MapView({ places }: MapViewProps): JSX.Element {
 			}),
 		});
 
+		map.on("singleclick", (event) => {
+			const feature = map.forEachFeatureAtPixel(event.pixel, (clicked) => clicked, {
+				hitTolerance: HIT_TOLERANCE,
+			});
+			const placeId = feature?.getId();
+			if (typeof placeId === "number") {
+				onPinClick(placeId);
+				return;
+			}
+			// event.coordinate viene en EPSG:3857; toLonLat lo pasa a [longitud, latitud]
+			const [longitude, latitude] = toLonLat(event.coordinate);
+			onMapClick(latitude, longitude);
+		});
+
+		map.on("pointermove", (event) => {
+			const isOverPin = map.hasFeatureAtPixel(event.pixel, { hitTolerance: HIT_TOLERANCE });
+			mapElement.style.cursor = isOverPin ? "pointer" : "";
+		});
+
 		return () => map.setTarget(undefined);
-	}, [vectorSource]);
+	}, [vectorSource, onPinClick, onMapClick]);
 
 	useEffect(() => {
 		vectorSource.clear();
 		vectorSource.addFeatures(
-			places.map(
-				(place) =>
-					new Feature({
-						geometry: new Point(fromLonLat([place.longitude, place.latitude])),
-						name: place.name,
-					}),
-			),
+			places.map((place) => {
+				const feature = new Feature({
+					geometry: new Point(fromLonLat([place.longitude, place.latitude])),
+					name: place.name,
+				});
+				feature.setId(place.id);
+				return feature;
+			}),
 		);
 	}, [places, vectorSource]);
 
