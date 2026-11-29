@@ -59,7 +59,7 @@ Es un proyecto personal y también sirve para practicar el stack completo (front
 | Capa | Tecnología |
 |---|---|
 | Frontend | React + TypeScript + OpenLayers |
-| Backend | Java Spring Boot (API REST) |
+| Backend | Java 21 + Spring Boot 4.2 (API REST), Maven |
 | Base de datos | PostgreSQL 17 + PostGIS 3.5 |
 | Infraestructura | Docker / Docker Compose en un Intel NUC propio (Ubuntu Server 24.04) |
 
@@ -96,7 +96,7 @@ Para administrar la base de datos en desarrollo: pgAdmin en el PC de Borja, a tr
 
 ## Modelo de datos (v1, diseñado por Borja y validado con datos de prueba)
 
-Scripts en `db/V1/` (se ejecutan en orden numérico; pasarán a Flyway al montar el backend).
+Migraciones Flyway en `backend/src/main/resources/db/migration/` (`V1__create_table_place.sql`, `V2__create_table_visit.sql`, `V3__create_table_photo.sql`). `V1` incluye `CREATE EXTENSION IF NOT EXISTS postgis;` para que una BD vacía (p. ej. tests) funcione sin pasos manuales.
 
 ```
 place 1 ──< N visit 1 ──< N photo
@@ -140,6 +140,35 @@ place 1 ──< N visit 1 ──< N photo
 - Al borrar una foto o una visita, borrar también los archivos del disco (original y miniatura).
 - Alta de una foto con creación automática de lugar a partir del EXIF: crear `place`, `visit` y `photo` en una misma transacción.
 
+## Backend
+
+- Proyecto en `backend/`, generado con Spring Initializr. Paquete base `com.borjalopez.diarioviajes`.
+- Dependencias: Spring Web MVC, Spring Data JPA, PostgreSQL Driver, Flyway (+ `flyway-database-postgresql`), Validation y `hibernate-spatial` (añadida a mano, sin versión: la gestiona el parent de Spring Boot).
+- IDE: VS Code con *Extension Pack for Java* y *Spring Boot Extension Pack*.
+
+### Configuración (`src/main/resources/`)
+- `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `hibernate.jdbc.time_zone: UTC`.
+- `application-dev.yaml`: URL por el túnel (`localhost:5433`) y log de SQL de Hibernate.
+- `application-prod.yaml`: pendiente (fase de despliegue; se activará con `SPRING_PROFILES_ACTIVE=prod`).
+- YAML se indenta con **espacios** (2), nunca tabs: excepción a la convención general.
+
+### Arrancar en desarrollo (Windows)
+1. **Terminal del túnel** (dejarla abierta): `ssh -L 5433:localhost:5433 borja@192.168.1.200`.
+   Comprobar desde otra terminal: `Test-NetConnection localhost -Port 5433` → `TcpTestSucceeded : True`.
+2. **Terminal del PC**, en `backend\`, cargar la contraseña sin que quede en el historial de PowerShell:
+   ```powershell
+   $secure = Read-Host "Contraseña BD" -AsSecureString
+   $env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+   ```
+   La variable solo vive en esa terminal.
+3. En la misma terminal: `.\mvnw.cmd spring-boot:run`. Correcto si aparece `Successfully applied N migrations` (o `Schema "public" is up to date`) y `Started DiarioViajesApplication`. Parar con `Ctrl+C`.
+- `.\mvnw.cmd compile` compila sin arrancar. `test` y `package` ejecutan el test `contextLoads`, que necesita BD (pendiente de resolver con Testcontainers).
+
+### Pendiente en el backend
+- Organización de paquetes (por capas vs por funcionalidad): a decidir por Borja antes de la primera entidad.
+- Lombok sí/no.
+- CORS (cuando el front llame a la API), tests con Testcontainers + imagen PostGIS.
+
 ## Fotos
 
 - Subida desde la web, lectura de EXIF (GPS y fecha) y generación de miniaturas.
@@ -151,7 +180,7 @@ place 1 ──< N visit 1 ──< N photo
 
 1. **Infraestructura:** ✅ PostGIS en el NUC funcionando.
 2. **Base de datos:** ✅ esquema v1 (`place`, `visit`, `photo`) diseñado por Borja, revisado con Claude y probado en pgAdmin (restricciones verificadas).
-3. **Backend:** CRUD de lugares, subida de fotos con EXIF y miniaturas, endpoint GeoJSON.
+3. **Backend:** 🚧 proyecto creado, configurado y conectado a la BD con Flyway. Falta: CRUD de lugares, subida de fotos con EXIF y miniaturas, endpoint GeoJSON.
 4. **Frontend:** mapa con pines, panel de ficha y galería, formulario de alta.
 5. **Despliegue** en el NUC (contenedores en la red `backend`) y acceso desde el móvil como PWA.
 6. **Extras** y copias de seguridad.
@@ -164,7 +193,7 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 
 - Código y nombres de variables/tablas en **inglés**; documentación y comentarios explicativos en **español**.
 - Cambios pequeños y commits frecuentes, con mensajes claros.
-- Migraciones de base de datos versionadas. Por ahora scripts numerados en `db/V1/` ejecutados a mano en pgAdmin; previsto pasar a Flyway (`V<n>__<descripcion>.sql` en `src/main/resources/db/migration/`). Regla: una migración ya aplicada no se edita nunca, se crea una nueva.
+- Migraciones de base de datos con **Flyway**: `V<n>__<descripcion>.sql` (dos guiones bajos, versión única y creciente) en `backend/src/main/resources/db/migration/`. Se aplican solas al arrancar el backend y quedan registradas en `flyway_schema_history`. Regla: una migración ya aplicada no se edita nunca (Flyway compara checksums y no arrancaría); para cambiar el esquema se crea una nueva. Nada de `IF NOT EXISTS` en `CREATE TABLE`: si la tabla ya existe, debe fallar.
 - No subir nunca al repositorio: `.env`, contraseñas, claves ni fotos reales.
 
 ## Decisiones tomadas / pendientes
@@ -178,10 +207,12 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 - Fechas imprecisas: fecha única + precisión (`DAY` / `MONTH` / `YEAR`).
 - Wishlist y favoritos como booleanos en `place`.
 - Portada de visita con `is_cover` + índice único parcial; el cambio de portada lo gestiona el backend.
+- Backend: Java 21, Spring Boot 4.2, Maven. Migraciones con Flyway (funcionando, esquema en v3).
+- Configuración por perfiles (`dev` por defecto, `prod` para el NUC) y contraseña siempre por variable de entorno.
 
 **Pendientes**
 - PWA vs React Native.
 - `trip` y `tag` (fuera de la v1).
 - Almacenamiento de fotos (disco local vs S3/MinIO).
-- Herramienta de migraciones (Flyway previsto, se confirma al montar el backend).
+- Organización de paquetes del backend y uso de Lombok.
 - Autenticación (uso personal vs compartido con otras personas).
