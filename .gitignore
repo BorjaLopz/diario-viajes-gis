@@ -1,0 +1,22 @@
+# Secretos
+.env
+*.env.local
+
+# Backend (Java / Spring)
+backend/target/
+backend/build/
+.gradle/
+
+# Frontend (Node)
+frontend/node_modules/
+frontend/dist/
+
+# Fotos y subidas
+uploads/
+
+# IDEs y sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
