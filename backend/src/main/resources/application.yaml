@@ -1,3 +1,16 @@
 spring:
   application:
-    name: diario_viajes
+    name: diario-viajes
+  profiles:
+    default: dev
+  datasource:
+    username: diario
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
