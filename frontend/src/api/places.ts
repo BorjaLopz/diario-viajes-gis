@@ -11,3 +11,10 @@ export function createPlace(request: PlaceRequest): Promise<Place> {
 		body: JSON.stringify(request),
 	});
 }
+
+export function updatePlace(placeId: number, request: PlaceRequest): Promise<Place> {
+	return apiRequest<Place>(`/api/places/${placeId}`, {
+		method: "PUT",
+		body: JSON.stringify(request),
+	});
+}

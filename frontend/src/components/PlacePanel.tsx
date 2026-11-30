@@ -11,9 +11,10 @@ const COUNTRY_NAMES = new Intl.DisplayNames(["es"], { type: "region" });
 interface PlacePanelProps {
 	place: Place;
 	onClose: () => void;
+	onEdit: () => void;
 }
 
-function PlacePanel({ place, onClose }: PlacePanelProps): JSX.Element {
+function PlacePanel({ place, onClose, onEdit }: PlacePanelProps): JSX.Element {
 	const [isAddingVisit, setIsAddingVisit] = useState(false);
 
 	const country = COUNTRY_NAMES.of(place.countryCode) ?? place.countryCode;
@@ -30,10 +31,20 @@ function PlacePanel({ place, onClose }: PlacePanelProps): JSX.Element {
 
 			{place.notes && <p className={styles.notes}>{place.notes}</p>}
 
+			<div className={styles.placeActions}>
+				<button type="button" className={styles.linkButton} onClick={onEdit}>
+					Editar
+				</button>
+			</div>
+
 			<div className={styles.sectionHeader}>
 				<h3 className={styles.sectionTitle}>Visitas</h3>
 				{!isAddingVisit && (
-					<button type="button" className={styles.addButton} onClick={() => setIsAddingVisit(true)}>
+					<button
+						type="button"
+						className={styles.linkButton}
+						onClick={() => setIsAddingVisit(true)}
+					>
 						+ Añadir visita
 					</button>
 				)}

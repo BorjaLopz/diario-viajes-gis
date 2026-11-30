@@ -1,11 +1,8 @@
 package com.borjalopez.diarioviajes.place;
 
-import org.springframework.web.bind.annotation.ResponseStatus;
+import com.borjalopez.diarioviajes.common.ResourceNotFoundException;
 
-import org.springframework.http.HttpStatus;
-
-@ResponseStatus(HttpStatus.NOT_FOUND)
-public class PlaceNotFoundException extends RuntimeException {
+public class PlaceNotFoundException extends ResourceNotFoundException {
 	public PlaceNotFoundException(Long id) {
 		super("Place not found: " + id);
 	}

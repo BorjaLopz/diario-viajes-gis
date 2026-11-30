@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.borjalopez.diarioviajes.place.dto.PlaceRequest;
 import com.borjalopez.diarioviajes.place.dto.PlaceResponse;
+import com.borjalopez.diarioviajes.visit.VisitRepository;
 
 import org.locationtech.jts.geom.Point;
 
@@ -23,6 +24,8 @@ public class PlaceService {
 	private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), 4326);
 
 	private final PlaceRepository placeRepository;
+
+	private final VisitRepository visitRepository;
 
 	public List<PlaceResponse> findAll() {
 		return placeRepository.findAll().stream().map(this::toResponse).toList();
@@ -54,6 +57,10 @@ public class PlaceService {
 	public void delete(Long id) {
 		if (!placeRepository.existsById(id)) {
 			throw new PlaceNotFoundException(id);
+		}
+
+		if(visitRepository.existsByPlaceId(id)) {
+			throw new PlaceHasVisitsException(id);
 		}
 		placeRepository.deleteById(id);
 

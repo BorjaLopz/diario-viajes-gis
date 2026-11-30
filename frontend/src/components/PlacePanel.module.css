@@ -29,7 +29,7 @@
 	font-size: 1rem;
 }
 
-.addButton {
+.linkButton {
 	padding: 0;
 	border: none;
 	background: none;
@@ -37,4 +37,10 @@
 	font: inherit;
 	font-weight: 600;
 	cursor: pointer;
+}
+
+.placeActions {
+	display: flex;
+	gap: 1rem;
+	margin-top: 1rem;
 }

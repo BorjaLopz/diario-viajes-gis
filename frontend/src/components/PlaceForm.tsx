@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { FormEvent, JSX } from "react";
-import { useCreatePlace } from "../hooks/useCreatePlace";
-import type { PlaceRequest } from "../types/place";
+import { getFieldErrors } from "../api/client";
+import { useSavePlace } from "../hooks/useSavePlace";
+import type { Place, PlaceRequest } from "../types/place";
 import SidePanel from "./SidePanel";
-import styles from "./PlaceForm.module.css";
+import styles from "../styles/form.module.css";
 
 const COORDINATE_DECIMALS = 5;
 
@@ -25,11 +26,15 @@ const EMPTY_VALUES: PlaceFormValues = {
 	notes: "",
 };
 
-interface PlaceFormProps {
-	latitude: number;
-	longitude: number;
-	onCancel: () => void;
-	onCreated: (placeId: number) => void;
+function toFormValues(place: Place): PlaceFormValues {
+	return {
+		name: place.name,
+		city: place.city ?? "",
+		countryCode: place.countryCode,
+		favorite: place.favorite,
+		wishlist: place.wishlist,
+		notes: place.notes ?? "",
+	};
 }
 
 function emptyToNull(value: string): string | null {
@@ -37,9 +42,22 @@ function emptyToNull(value: string): string | null {
 	return trimmed === "" ? null : trimmed;
 }
 
-function PlaceForm({ latitude, longitude, onCancel, onCreated }: PlaceFormProps): JSX.Element {
-	const [values, setValues] = useState<PlaceFormValues>(EMPTY_VALUES);
-	const createPlaceMutation = useCreatePlace();
+interface PlaceFormProps {
+	// null para dar de alta un lugar nuevo
+	place: Place | null;
+	latitude: number;
+	longitude: number;
+	onCancel: () => void;
+	onSaved: (placeId: number) => void;
+}
+
+function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormProps): JSX.Element {
+	const [values, setValues] = useState<PlaceFormValues>(() =>
+		place ? toFormValues(place) : EMPTY_VALUES,
+	);
+	const savePlaceMutation = useSavePlace(place?.id ?? null);
+	const fieldErrors = getFieldErrors(savePlaceMutation.error);
+	const hasFieldErrors = Object.keys(fieldErrors).length > 0;
 
 	function updateField<K extends keyof PlaceFormValues>(field: K, value: PlaceFormValues[K]): void {
 		setValues((current) => ({ ...current, [field]: value }));
@@ -57,24 +75,30 @@ function PlaceForm({ latitude, longitude, onCancel, onCreated }: PlaceFormProps)
 			wishlist: values.wishlist,
 			notes: emptyToNull(values.notes),
 		};
-		createPlaceMutation.mutate(request, {
-			onSuccess: (place) => onCreated(place.id),
+		savePlaceMutation.mutate(request, {
+			onSuccess: (savedPlace) => onSaved(savedPlace.id),
 		});
 	}
 
 	const coordinates = `${latitude.toFixed(COORDINATE_DECIMALS)}, ${longitude.toFixed(COORDINATE_DECIMALS)}`;
 
 	return (
-		<SidePanel title="Nuevo lugar" subtitle={coordinates} onClose={onCancel}>
+		<SidePanel
+			title={place ? "Editar lugar" : "Nuevo lugar"}
+			subtitle={coordinates}
+			onClose={onCancel}
+		>
 			<form className={styles.form} onSubmit={handleSubmit}>
 				<label className={styles.field}>
 					Nombre
 					<input
 						type="text"
 						required
+						aria-invalid={Boolean(fieldErrors.name)}
 						value={values.name}
 						onChange={(event) => updateField("name", event.target.value)}
 					/>
+					{fieldErrors.name && <span className={styles.fieldError}>{fieldErrors.name}</span>}
 				</label>
 
 				<label className={styles.field}>
@@ -93,9 +117,13 @@ function PlaceForm({ latitude, longitude, onCancel, onCreated }: PlaceFormProps)
 						required
 						maxLength={2}
 						pattern="[A-Za-z]{2}"
+						aria-invalid={Boolean(fieldErrors.countryCode)}
 						value={values.countryCode}
 						onChange={(event) => updateField("countryCode", event.target.value)}
 					/>
+					{fieldErrors.countryCode && (
+						<span className={styles.fieldError}>{fieldErrors.countryCode}</span>
+					)}
 				</label>
 
 				<label className={styles.checkbox}>
@@ -125,16 +153,18 @@ function PlaceForm({ latitude, longitude, onCancel, onCreated }: PlaceFormProps)
 					/>
 				</label>
 
-				{createPlaceMutation.error && (
-					<p className={styles.error}>{createPlaceMutation.error.message}</p>
+				{savePlaceMutation.error && (
+					<p className={styles.error}>
+						{hasFieldErrors ? "Revisa los campos marcados." : savePlaceMutation.error.message}
+					</p>
 				)}
 
 				<div className={styles.actions}>
 					<button type="button" onClick={onCancel}>
 						Cancelar
 					</button>
-					<button type="submit" disabled={createPlaceMutation.isPending}>
-						{createPlaceMutation.isPending ? "Guardando…" : "Guardar"}
+					<button type="submit" disabled={savePlaceMutation.isPending}>
+						{savePlaceMutation.isPending ? "Guardando…" : "Guardar"}
 					</button>
 				</div>
 			</form>

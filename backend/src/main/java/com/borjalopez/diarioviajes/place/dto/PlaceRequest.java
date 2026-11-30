@@ -7,12 +7,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record PlaceRequest(
-                @NotBlank String name,
-                String city,
-                @NotBlank @Size(min = 2, max = 2) String countryCode,
-                @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
-                @NotNull @DecimalMin("-180") @DecimalMax("180") Double longitude,
-                boolean favorite,
-                boolean wishlist,
-                String notes) {
+        @NotBlank(message = "El nombre es obligatorio") String name,
+        String city,
+        @NotBlank(message = "El país es obligatorio") @Size(min = 2, max = 2, message = "El país debe ser un código ISO de 2 letras") String countryCode,
+        @NotNull(message = "La latitud es obligatoria") @DecimalMin(value = "-90", message = "La latitud debe estar entre -90 y 90") @DecimalMax(value = "90", message = "La latitud debe estar entre -90 y 90") Double latitude,
+        @NotNull(message = "La longitud es obligatoria") @DecimalMin(value = "-180", message = "La longitud debe estar entre -180 y 180") @DecimalMax(value = "180", message = "La longitud debe estar entre -180 y 180") Double longitude,
+        boolean favorite,
+        boolean wishlist,
+        String notes) {
 }

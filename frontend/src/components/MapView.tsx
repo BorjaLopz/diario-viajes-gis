@@ -8,9 +8,9 @@ import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import OSM from "ol/source/OSM";
 import VectorSource from "ol/source/Vector";
-import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import { fromLonLat, toLonLat } from "ol/proj";
 import "ol/ol.css";
+import { pinStyleFor } from "../map/pinStyles";
 import type { Place } from "../types/place";
 
 // [longitud, latitud]: centro de la península
@@ -18,23 +18,23 @@ const INITIAL_CENTER: [number, number] = [-3.7, 40.4];
 const INITIAL_ZOOM = 5;
 // Margen en píxeles alrededor del pin que cuenta como clic (útil en el móvil)
 const HIT_TOLERANCE = 6;
-
-const PIN_STYLE = new Style({
-	image: new CircleStyle({
-		radius: 7,
-		fill: new Fill({ color: "#e4572e" }),
-		stroke: new Stroke({ color: "#ffffff", width: 2 }),
-	}),
-});
+// Encuadre inicial: margen en píxeles [arriba, derecha, abajo, izquierda]
+const FIT_PADDING = [64, 64, 64, 64];
+// Evita acercarse hasta el nivel de calle cuando solo hay un lugar
+const FIT_MAX_ZOOM = 12;
+const FIT_DURATION_MS = 600;
 
 interface MapViewProps {
 	places: Place[];
+	selectedPlaceId: number | null;
 	onPinClick: (placeId: number) => void;
 	onMapClick: (latitude: number, longitude: number) => void;
 }
 
-function MapView({ places, onPinClick, onMapClick }: MapViewProps): JSX.Element {
+function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewProps): JSX.Element {
 	const mapElementRef = useRef<HTMLDivElement>(null);
+	const mapRef = useRef<OlMap | null>(null);
+	const hasFittedRef = useRef(false);
 	const [vectorSource] = useState(() => new VectorSource());
 
 	useEffect(() => {
@@ -45,15 +45,13 @@ function MapView({ places, onPinClick, onMapClick }: MapViewProps): JSX.Element 
 
 		const map = new OlMap({
 			target: mapElement,
-			layers: [
-				new TileLayer({ source: new OSM() }),
-				new VectorLayer({ source: vectorSource, style: PIN_STYLE }),
-			],
+			layers: [new TileLayer({ source: new OSM() }), new VectorLayer({ source: vectorSource })],
 			view: new View({
 				center: fromLonLat(INITIAL_CENTER),
 				zoom: INITIAL_ZOOM,
 			}),
 		});
+		mapRef.current = map;
 
 		map.on("singleclick", (event) => {
 			const feature = map.forEachFeatureAtPixel(event.pixel, (clicked) => clicked, {
@@ -74,7 +72,11 @@ function MapView({ places, onPinClick, onMapClick }: MapViewProps): JSX.Element 
 			mapElement.style.cursor = isOverPin ? "pointer" : "";
 		});
 
-		return () => map.setTarget(undefined);
+		return () => {
+			map.setTarget(undefined);
+			mapRef.current = null;
+			hasFittedRef.current = false;
+		};
 	}, [vectorSource, onPinClick, onMapClick]);
 
 	useEffect(() => {
@@ -86,9 +88,24 @@ function MapView({ places, onPinClick, onMapClick }: MapViewProps): JSX.Element 
 					name: place.name,
 				});
 				feature.setId(place.id);
+				feature.setStyle(pinStyleFor(place, place.id === selectedPlaceId));
 				return feature;
 			}),
 		);
+	}, [places, selectedPlaceId, vectorSource]);
+
+	useEffect(() => {
+		const map = mapRef.current;
+		const extent = vectorSource.getExtent();
+		if (!map || !extent || hasFittedRef.current || places.length === 0) {
+			return;
+		}
+		map.getView().fit(extent, {
+			padding: FIT_PADDING,
+			maxZoom: FIT_MAX_ZOOM,
+			duration: FIT_DURATION_MS,
+		});
+		hasFittedRef.current = true;
 	}, [places, vectorSource]);
 
 	return <div ref={mapElementRef} className="map" />;
