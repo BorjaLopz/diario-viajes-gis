@@ -192,7 +192,8 @@ Diseño de rutas: lo que depende de un padre se crea y lista anidado (`/api/plac
 Pruebas manuales con **Postman**.
 
 ### Configuración (`src/main/resources/`)
-- `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `hibernate.jdbc.time_zone: UTC`.
+- `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `spring.mvc.problemdetails.enabled: true`, subidas de hasta 25 MB (`spring.servlet.multipart`). **Sin `hibernate.jdbc.time_zone`**: esa propiedad desplazaba también los `LocalDateTime` (p. ej. `photo.taken_at`, hora local del EXIF sin zona) al convertirlos a UTC. Los `timestamptz` se guardan bien sin ella. Tampoco se pone la JVM en UTC: `@PastOrPresent` usa su reloj y rechazaría "hoy" de madrugada.
+- `app.photos.dir`: carpeta de las fotos (`PhotoStorageProperties`, validada al arrancar). En dev, `../uploads/photos` (en `.gitignore`); en prod, variable de entorno apuntando al volumen Docker.
 - `application-dev.yaml`: URL por el túnel (`localhost:5433`) y log de SQL de Hibernate.
 - `application-prod.yaml`: pendiente (fase de despliegue; se activará con `SPRING_PROFILES_ACTIVE=prod`).
 - YAML se indenta con **espacios** (2), nunca tabs: excepción a la convención general.

@@ -3,17 +3,13 @@ package com.borjalopez.diarioviajes.place;
 import java.util.List;
 import java.util.Locale;
 
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.GeometryFactory;
-import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.borjalopez.diarioviajes.common.GeometryUtils;
 import com.borjalopez.diarioviajes.place.dto.PlaceRequest;
 import com.borjalopez.diarioviajes.place.dto.PlaceResponse;
 import com.borjalopez.diarioviajes.visit.VisitRepository;
-
-import org.locationtech.jts.geom.Point;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,8 +17,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class PlaceService {
-	private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), 4326);
-
 	private final PlaceRepository placeRepository;
 
 	private final VisitRepository visitRepository;
@@ -59,7 +53,7 @@ public class PlaceService {
 			throw new PlaceNotFoundException(id);
 		}
 
-		if(visitRepository.existsByPlaceId(id)) {
+		if (visitRepository.existsByPlaceId(id)) {
 			throw new PlaceHasVisitsException(id);
 		}
 		placeRepository.deleteById(id);
@@ -86,13 +80,10 @@ public class PlaceService {
 		place.setName(request.name());
 		place.setCity(request.city());
 		place.setCountryCode(request.countryCode().toUpperCase(Locale.ROOT));
-		place.setGeom(toPoint(request.latitude(), request.longitude()));
+		place.setGeom(GeometryUtils.createPoint(request.latitude(), request.longitude()));
 		place.setFavorite(request.favorite());
 		place.setWishlist(request.wishlist());
 		place.setNotes(request.notes());
 	}
 
-	private Point toPoint(double latitude, double longitude) {
-		return GEOMETRY_FACTORY.createPoint(new Coordinate(longitude, latitude));
-	}
 }

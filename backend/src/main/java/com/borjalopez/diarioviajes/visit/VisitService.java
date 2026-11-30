@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.borjalopez.diarioviajes.photo.PhotoService;
 import com.borjalopez.diarioviajes.place.Place;
 import com.borjalopez.diarioviajes.place.PlaceNotFoundException;
 import com.borjalopez.diarioviajes.place.PlaceRepository;
@@ -21,6 +22,7 @@ public class VisitService {
 
 	private final VisitRepository visitRepository;
 	private final PlaceRepository placeRepository;
+	private final PhotoService photoService;
 
 	public List<VisitResponse> findByPlace(Long placeId) {
 		if (!placeRepository.existsById(placeId)) {
@@ -56,6 +58,7 @@ public class VisitService {
 		if (!visitRepository.existsById(id)) {
 			throw new VisitNotFoundException(id);
 		}
+		photoService.deleteAllByVisit(id);
 		visitRepository.deleteById(id);
 	}
 
