@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
-import { useDeleteVisit } from "../hooks/useDeleteVisit";
 import type { Visit } from "../types/visit";
+import { useDeleteVisit } from "../hooks/useDeleteVisit";
 import { formatVisitDate } from "../utils/formatVisitDate";
 import VisitForm from "./VisitForm";
 import buttons from "../styles/buttons.module.css";

@@ -51,6 +51,9 @@ Es un proyecto personal y también sirve para practicar el stack completo (front
 - Importar historial de Google Maps Timeline.
 - Capas con datos de interés de la zona (POIs, Wikipedia cercana).
 - Copias de seguridad de la base de datos y las fotos.
+- **Resumen anual tipo *wrapped*** (estilo Spotify): lugares, países nuevos, kilómetros, mejor valorado... del año.
+- Mover pines arrastrándolos (interacción `Modify` de OpenLayers).
+- Pulido de la búsqueda: cerrar resultados con Escape o clic fuera, navegación con flechas.
 
 ---
 
@@ -148,7 +151,7 @@ place 1 ──< N visit 1 ──< N photo
 - Borja viene de JDBC en el trabajo; JPA/Hibernate es nuevo para él: explicar con ejemplos y comparando con JDBC.
 
 ### Estructura y convenciones de código
-- **Paquetes por funcionalidad**: `place/`, `visit/`, `photo/` (pendiente), y `common/` para lo compartido. Dentro de cada uno: entidad, repositorio, servicio, controller, excepción `XxxNotFoundException` y subpaquete `dto/`.
+- **Paquetes por funcionalidad**: `place/`, `visit/`, `photo/` (pendiente), y `common/` para lo compartido. Dentro de cada uno: entidad, repositorio, servicio, controller, excepciones propias y subpaquete `dto/`. Dependencia circular `place` ↔ `visit` aceptada (`PlaceService` usa `VisitRepository` para comprobar visitas antes de borrar).
 - **Entidades JPA**: Lombok `@Getter @Setter @NoArgsConstructor`, **nunca `@Data`** (equals/hashCode/toString con todos los campos da problemas con Hibernate). Nombres de campo en camelCase: Spring los traduce a snake_case solo.
 - **Relaciones**: solo en el lado N (`@ManyToOne(fetch = FetchType.LAZY, optional = false)` + `@JoinColumn`), siempre `LAZY` (por defecto sería `EAGER`). Sin colecciones `@OneToMany` por ahora.
 - **Tipos SQL ↔ Java**: `smallint` → `Short`; `char(2)` → `String` con `@JdbcTypeCode(SqlTypes.CHAR) @Column(length = 2)`; `geometry(Point, 4326)` → `org.locationtech.jts.geom.Point` (JTS, no geolatte); `date` → `LocalDate`; `timestamp` → `LocalDateTime`; `timestamptz` → `Instant`; columnas `text` + `CHECK` de valores fijos → enum con `@Enumerated(EnumType.STRING)`.
@@ -156,9 +159,19 @@ place 1 ──< N visit 1 ──< N photo
 - **Repositorios**: interfaces que extienden `JpaRepository<Entidad, Long>`; consultas por nombre de método (*derived queries*) y `@Query` nativa para lo espacial.
 - **Servicios**: clases concretas, sin interfaz (la interfaz se reserva para cuando haya varias implementaciones reales, p. ej. almacenamiento de fotos). Inyección por constructor con `@RequiredArgsConstructor`. `@Transactional(readOnly = true)` en la clase y `@Transactional` en los métodos que escriben (siempre `org.springframework.transaction.annotation.Transactional`, no el de `jakarta`).
 - **DTOs**: `record` en `dto/` (`XxxRequest` con anotaciones de validación, `XxxResponse` sin ellas). El servicio recibe y devuelve DTOs; la entidad nunca sale del servicio (evita `LazyInitializationException` con `open-in-view: false` y controla qué expone la API). Coordenadas hacia fuera como `latitude`/`longitude`, nunca el `Point`.
-- **Controllers**: sin lógica, solo delegan en el servicio. `@Valid` en cada `@RequestBody`. Códigos: 201 al crear, 204 al borrar, 404 vía `@ResponseStatus` en las excepciones `XxxNotFoundException`.
+- **Controllers**: sin lógica, solo delegan en el servicio. `@Valid` en cada `@RequestBody`. Códigos: 201 al crear, 204 al borrar; los errores los resuelve `GlobalExceptionHandler` (ver "Manejo de errores").
 - **Normalización en el servicio**: `countryCode` a mayúsculas (`Locale.ROOT`); `visitDate` según `datePrecision` (`withDayOfMonth(1)` / `withDayOfYear(1)`).
 - En JTS, `new Coordinate(longitud, latitud)` y `getX()` = longitud, `getY()` = latitud. Puntos creados con un `GeometryFactory` con SRID 4326.
+
+### Manejo de errores
+- Respuestas de error en formato **`ProblemDetail`** (RFC 9457), activado con `spring.mvc.problemdetails.enabled: true`.
+- `common/GlobalExceptionHandler` (`@RestControllerAdvice`) captura por **clase base abstracta**, no excepción a excepción:
+  - `ResourceNotFoundException` → **404** (`PlaceNotFoundException`, `VisitNotFoundException`).
+  - `ConflictException` → **409** (`PlaceHasVisitsException`: no se borra un lugar con visitas; se comprueba en el servicio con `existsByPlaceId` antes de llegar al `RESTRICT` de la BD).
+  - `MethodArgumentNotValidException` → **400** con propiedad `errors` (`{ campo: mensaje }`, primer error por campo). El front la usa para marcar cada campo.
+  - `DataIntegrityViolationException` → **409** con mensaje genérico; el detalle va al log (`log.warn`), nunca al cliente.
+- Una excepción nueva solo necesita extender la base adecuada; no se toca el handler.
+- Mensajes de Bean Validation en **español** (los ve el usuario). `@PastOrPresent` en `visitDate`.
 
 ### API REST (estado actual)
 | Método | Ruta | Descripción |
@@ -197,10 +210,48 @@ Pruebas manuales con **Postman**.
 - `.\mvnw.cmd compile` compila sin arrancar. `test` y `package` ejecutan el test `contextLoads`, que necesita BD (pendiente de resolver con Testcontainers).
 
 ### Pendiente en el backend (por orden)
-1. **Manejo de errores** (`@RestControllerAdvice` en `common/`): 409 al borrar un lugar con visitas (ahora el `ON DELETE RESTRICT` acaba en 500 por `DataIntegrityViolationException`) y 400 indicando qué campo falló la validación.
-2. **Endpoint GeoJSON** para el mapa.
-3. **`photo`**: entidad, subida con EXIF, miniaturas, almacenamiento tras una interfaz, cambio de portada.
-4. CORS (cuando el front llame a la API), tests con Testcontainers + imagen PostGIS, `.env` local para no cargar la contraseña a mano en cada terminal.
+1. **`photo`** (en curso): entidad, subida con EXIF, miniaturas, almacenamiento tras una interfaz, cambio de portada.
+2. Endpoint de estadísticas por año para el *wrapped* (`/api/stats/{year}`, distancias con `ST_Distance`).
+3. Tests con Testcontainers + imagen PostGIS, `.env` local para no cargar la contraseña a mano en cada terminal.
+4. Opcional: endpoint GeoJSON (hoy el front pinta desde `GET /api/places`, no hace falta). CORS: no hace falta en desarrollo (proxy de Vite); en producción, servir front y API desde el mismo origen.
+
+## Frontend
+
+- Proyecto en `frontend/`, creado con Vite. **Vite 8 + React 19 + TypeScript 6**, npm (Node 24).
+- Dependencias: `ol` (OpenLayers), `@tanstack/react-query` (+ devtools en desarrollo), Prettier + `eslint-config-prettier`.
+- **Estilos**: CSS Modules (`Xxx.module.css` junto al componente; compartidos en `styles/`: `form.module.css`, `buttons.module.css`). Estilo de momento **solo funcional**: el lavado de cara se hará más adelante con `impeccable`. Ojo: Vite tipa los módulos CSS como `Record<string, string>`, así que una clase inexistente no da error de tipos (sale `undefined`): buscar el nombre antiguo al renombrar clases.
+
+### Estructura (`src/`)
+| Carpeta | Contenido |
+|---|---|
+| `api/` | Llamadas HTTP. `client.ts` (`apiRequest`, `ApiError` con `status` y `fieldErrors`, `getFieldErrors`), `places.ts`, `visits.ts`, `photon.ts` |
+| `hooks/` | Un hook por query/mutación (`usePlaces`, `useSavePlace`, `useDeletePlace`, `usePlaceVisits`, `useSaveVisit`, `useDeleteVisit`, `usePlaceSearch`, `useReverseGeocode`) y utilidades (`useDebouncedValue`) |
+| `components/` | `MapView`, `SidePanel`, `PlacePanel`, `PlaceForm`, `VisitForm`, `VisitList`, `VisitItem`, `SearchBox` |
+| `types/` | Tipos del dominio (`place`, `visit`, `geo`, `search`), espejo de los DTO del backend |
+| `map/` | Estilos de OpenLayers (`pinStyles.ts`: favorito = estrella, wishlist = círculo hueco, seleccionado = más grande; pin provisional discontinuo) |
+| `utils/` | Formato y conversión de fechas imprecisas (`formatVisitDate`, `visitDateInput`) |
+
+### Convenciones y patrones
+- **TanStack Query** para todo el estado del servidor. Claves jerárquicas (`["places"]`, `["places", id, "visits"]`). Hooks de alta/edición combinados (`useSaveXxx(id | null)`). Las mutaciones invalidan sus queries en `onSuccess` y **devuelven la promesa** para seguir en `isPending` hasta el refetch; **excepción**: si el refetch desmonta el componente que llamó a `mutate` (borrar el lugar abierto), no se espera, porque los callbacks de `mutate` no se ejecutan en componentes desmontados.
+- **Estado de la UI** con uniones discriminadas (`PanelState` en `App`: `closed` / `view` / `edit` / `create`; `ItemMode` en `VisitItem`) en vez de varios booleanos. Se guarda el id y se deriva el objeto. `key` para reiniciar el estado de un formulario; sin `key` para conservarlo (al hacer clic en otro punto durante el alta solo cambian las coordenadas).
+- **OpenLayers en React**: el mapa se crea en un `useEffect` con limpieza `setTarget(undefined)` (StrictMode monta dos veces). Datos por props; **órdenes por ref** (`MapViewHandle.flyTo` con `useImperativeHandle`). `fromLonLat`/`toLonLat`/`transformExtent` entre EPSG:4326 y EPSG:3857 (**primero la longitud**).
+- **Formularios** controlados, errores por campo del 400 con `aria-invalid`. Confirmaciones de borrado dentro del panel, sin `confirm()` nativo.
+- **Valores sugeridos derivados, no sincronizados con efectos**: en el alta, ciudad y país muestran la geocodificación inversa hasta que el usuario edita ese campo (`editedFields`); en la edición nunca se consulta.
+- **Servicios externos adaptados a tipos propios**: `api/photon.ts` traduce el GeoJSON de Photon a `SearchResult`; el resto de la app no conoce su formato. Se llama con `fetch` directo (no `apiRequest`: su `Content-Type` provocaría un preflight CORS y su manejo de errores es el de nuestro backend).
+- Fechas locales construidas por partes (evitar `new Date("2024-05-01")`, que es UTC). Nombres de país con `Intl.DisplayNames` y fechas con `Intl.DateTimeFormat` (en español).
+
+### Búsqueda y geocodificación: Photon
+- **Photon** (`photon.komoot.io`, datos de OSM), llamado **desde el front**. Elegido frente a Nominatim porque permite autocompletar mientras se escribe (Nominatim lo prohíbe por su política de uso).
+- Búsqueda (`/api/`): debounce de 300 ms, mínimo 3 caracteres, `staleTime: Infinity`, peticiones obsoletas abortadas con el `signal` de TanStack. Al elegir resultado, el mapa encuadra su `extent` o hace zoom al punto.
+- Geocodificación inversa (`/reverse`) al hacer clic para crear un lugar: rellena ciudad y país. Si falla o no hay resultado, no se muestra error (es solo una ayuda).
+- Servicio gratuito de uso justo: no lanzar peticiones innecesarias. Si un día hiciera falta caché o control de cuota, pasarlo por el backend.
+
+### Desarrollo
+- `npm run dev` en `frontend\` → `http://localhost:5173`. El **proxy de Vite** (`server.proxy`: `/api` → `http://localhost:8080`) evita CORS en desarrollo.
+- `npm run check` = `typecheck` (`tsc -b`; Vite **no** comprueba tipos) + `lint` + `format:check`. Pasarlo antes de cada commit; `npm run format` arregla el formato.
+- Prettier: tabs, comillas dobles, punto y coma, `trailingComma: "all"`, `printWidth: 100`.
+- Finales de línea **LF** (`"files.eol": "\n"` en el `settings.json` de VS Code; `.vscode/` está en `.gitignore`, así que es configuración local).
+- `npm install` siempre **dentro de `frontend\`**: instalar en la raíz duplicó React ("Invalid hook call").
 
 ## Fotos
 
@@ -213,8 +264,8 @@ Pruebas manuales con **Postman**.
 
 1. **Infraestructura:** ✅ PostGIS en el NUC funcionando.
 2. **Base de datos:** ✅ esquema v1 (`place`, `visit`, `photo`) diseñado por Borja, revisado con Claude y probado en pgAdmin (restricciones verificadas).
-3. **Backend:** 🚧 proyecto creado, configurado y conectado a la BD con Flyway. ✅ CRUD de lugares y de visitas (probados con Postman). Falta: manejo de errores, endpoint GeoJSON, fotos (subida con EXIF y miniaturas).
-4. **Frontend:** mapa con pines, panel de ficha y galería, formulario de alta.
+3. **Backend:** 🚧 proyecto creado, configurado y conectado a la BD con Flyway. ✅ CRUD de lugares y de visitas, ✅ manejo de errores con `ProblemDetail`. Falta: fotos (subida con EXIF y miniaturas), estadísticas.
+4. **Frontend:** 🚧 ✅ mapa con pines (estilos por estado y encuadre inicial), ficha de lugar con visitas, alta/edición/borrado de lugares y de visitas (fechas imprecisas), pin provisional, búsqueda con Photon y autorrelleno de ciudad/país. Siguiente: **fotos** (galería y subida) y después **filtro por año**. Más adelante: lavado de cara con `impeccable`.
 5. **Despliegue** en el NUC (contenedores en la red `backend`) y acceso desde el móvil como PWA.
 6. **Extras** y copias de seguridad.
 
@@ -237,6 +288,9 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 - Base de datos independiente para este proyecto.
 - Borja programa; Claude supervisa.
 - Modelo de datos v1: `place` / `visit` / `photo` (detalle en la sección "Modelo de datos").
+- Errores de la API con `ProblemDetail` y un `@RestControllerAdvice` por clases base.
+- Frontend: Vite + React 19 + TS, TanStack Query para el estado del servidor, CSS Modules (estética con `impeccable` más adelante).
+- Búsqueda y geocodificación inversa con Photon, llamado desde el front.
 - Fechas imprecisas: fecha única + precisión (`DAY` / `MONTH` / `YEAR`).
 - Wishlist y favoritos como booleanos en `place`.
 - Portada de visita con `is_cover` + índice único parcial; el cambio de portada lo gestiona el backend.

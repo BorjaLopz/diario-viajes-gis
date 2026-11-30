@@ -5,3 +5,7 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+
+app:
+  photos:
+    dir: ../uploads/photos
