@@ -16,7 +16,8 @@
 	opacity: 0;
 }
 
-.button {
+.button,
+.iconButton {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.5rem;
@@ -36,11 +37,26 @@
 		transform 100ms var(--ease-out);
 }
 
-.button:hover {
+/* Cerrar sesión: secundario, solo icono */
+.iconButton {
+	justify-content: center;
+	width: 3rem;
+	padding: 0;
+	color: var(--ink-2);
+}
+
+.iconButton:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.button:hover,
+.iconButton:hover {
 	background: var(--mount);
 }
 
-.button:active {
+.button:active,
+.iconButton:active:not(:disabled) {
 	transform: scale(0.97);
 }
 
@@ -52,5 +68,10 @@
 	.button {
 		height: 2.5rem;
 		padding: 0 0.875rem;
+	}
+
+	.iconButton {
+		width: 2.5rem;
+		height: 2.5rem;
 	}
 }

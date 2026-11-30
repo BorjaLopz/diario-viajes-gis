@@ -32,11 +32,27 @@ export function getFieldErrors(error: Error | null): Record<string, string> {
 	return error instanceof ApiError ? error.fieldErrors : {};
 }
 
+// Métodos que no modifican nada: no necesitan el token CSRF
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+// El backend deja el token CSRF en esta cookie (legible desde JS a propósito) y espera que se
+// devuelva en la cabecera X-XSRF-TOKEN. Otra web no puede leer nuestras cookies, así que no
+// puede falsificar la cabecera
+function readCsrfToken(): string | null {
+	const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+	return match ? decodeURIComponent(match[1]) : null;
+}
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
 	// Solo los cuerpos JSON (string) llevan este Content-Type; con FormData lo pone el navegador
 	const headers = new Headers(init?.headers);
 	if (typeof init?.body === "string" && !headers.has("Content-Type")) {
 		headers.set("Content-Type", "application/json");
+	}
+	const method = (init?.method ?? "GET").toUpperCase();
+	const csrfToken = SAFE_METHODS.has(method) ? null : readCsrfToken();
+	if (csrfToken) {
+		headers.set("X-XSRF-TOKEN", csrfToken);
 	}
 	const response = await fetch(path, { ...init, headers });
 	if (!response.ok) {

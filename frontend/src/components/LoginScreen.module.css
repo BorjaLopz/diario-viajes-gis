@@ -1,0 +1,152 @@
+/* Login: una diapositiva sobre la mesa de luz, con la misma estética que el resumen */
+.screen {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	min-height: 100%;
+	padding: 1.5rem 1rem;
+	background: radial-gradient(ellipse 70% 60% at 50% 45%, var(--mount) 0%, var(--mount-sunken) 80%);
+}
+
+/* Marco de plástico */
+.card {
+	box-sizing: border-box;
+	width: min(100%, 24rem);
+	padding: 0 0.75rem 0.75rem;
+	border-radius: 1.25rem;
+	background: linear-gradient(180deg, #f1eee5, #ebe8de);
+	box-shadow: var(--shadow-sheet);
+	animation: rise 360ms var(--ease-out);
+}
+
+/* El mensaje de error de conexión va en el marco directamente, sin ventana */
+.card[role="alert"] {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 1.5rem;
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(0.75rem) scale(0.98);
+	}
+}
+
+.stamp {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	min-height: 2.25rem;
+	margin: 0;
+	color: #8a877d;
+	font-size: var(--text-xs);
+	font-stretch: var(--stretch-stamp);
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+/* Ventana de la diapositiva: el formulario */
+.window {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	padding: 1.75rem 1.5rem 1.5rem;
+	border-radius: 0.375rem;
+	background: var(--mount-raised);
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.title {
+	margin: 0;
+	font-size: var(--text-lg);
+	font-weight: 700;
+	line-height: 1.15;
+}
+
+.lead {
+	margin: -0.5rem 0 0.25rem;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.field input {
+	box-sizing: border-box;
+	height: 2.75rem;
+	padding: 0 0.875rem;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-md);
+	background: var(--mount-raised);
+	color: var(--ink);
+	/* 16px: con menos, Safari en iOS hace zoom al enfocar el campo */
+	font: inherit;
+	font-size: var(--text-md);
+	font-weight: 400;
+	transition:
+		border-color 150ms var(--ease-out),
+		box-shadow 150ms var(--ease-out);
+}
+
+.field input:hover {
+	border-color: var(--ink-3);
+}
+
+.field input:focus {
+	border-color: var(--ink);
+	outline: none;
+	box-shadow: 0 0 0 3px var(--yellow-soft);
+}
+
+.error {
+	margin: 0;
+	padding: 0.625rem 0.75rem;
+	border-radius: var(--radius-md);
+	background: rgb(200 50 30 / 8%);
+	color: var(--red-ink);
+	font-size: var(--text-sm);
+}
+
+.submit {
+	height: 2.75rem;
+	margin-top: 0.25rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--yellow);
+	color: var(--ink);
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.submit:hover:not(:disabled) {
+	background: #e0a800;
+}
+
+.submit:active:not(:disabled) {
+	transform: scale(0.98);
+}
+
+.submit:disabled {
+	opacity: 0.7;
+	cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.card {
+		animation: none;
+	}
+}
