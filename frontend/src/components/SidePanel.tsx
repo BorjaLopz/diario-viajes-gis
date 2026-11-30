@@ -17,10 +17,18 @@ function SidePanel({ title, subtitle, onClose, children }: SidePanelProps): JSX.
 					{subtitle && <p className={styles.subtitle}>{subtitle}</p>}
 				</div>
 				<button type="button" className={styles.closeButton} onClick={onClose} aria-label="Cerrar">
-					×
+					<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+						<path
+							d="M4 4l10 10M14 4L4 14"
+							stroke="currentColor"
+							strokeWidth="1.75"
+							strokeLinecap="round"
+						/>
+					</svg>
 				</button>
 			</header>
-			{children}
+			{/* Solo hace scroll el contenido; la cabecera queda fija */}
+			<div className={styles.body}>{children}</div>
 		</aside>
 	);
 }

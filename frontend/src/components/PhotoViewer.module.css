@@ -1,0 +1,198 @@
+/* El proyector: sala a oscuras y la foto como única luz */
+.viewer {
+	box-sizing: border-box;
+	width: 100vw;
+	max-width: none;
+	height: 100dvh;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: #f4f3ef;
+	animation: lampOn 220ms var(--ease-out);
+}
+
+/* Solo con [open]: un display propio en el dialog cerrado lo haría visible */
+.viewer[open] {
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+}
+
+.viewer::backdrop {
+	background: rgb(10 10 12 / 94%);
+	animation: lampOn 220ms var(--ease-out);
+}
+
+@keyframes lampOn {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.viewer,
+	.viewer::backdrop {
+		animation: none;
+	}
+}
+
+.topBar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: calc(0.5rem + env(safe-area-inset-top)) 0.75rem 0.5rem 1.25rem;
+}
+
+.counter {
+	font-size: var(--text-sm);
+	font-stretch: var(--stretch-stamp);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+}
+
+/*
+ * Flex y no grid: así el max-height: 100% de la foto se calcula sobre el alto real del
+ * escenario. Con grid, una foto vertical se salía por abajo y tapaba los botones.
+ */
+.stage {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 0;
+	margin: 0;
+	padding: 0 0.75rem;
+	overflow: hidden;
+}
+
+.image {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	min-width: 0;
+	min-height: 0;
+	border-radius: var(--radius-sm);
+	object-fit: contain;
+	box-shadow: 0 12px 48px rgb(0 0 0 / 50%);
+}
+
+.iconButton {
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: rgb(255 255 255 / 8%);
+	color: inherit;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.iconButton:hover {
+	background: rgb(255 255 255 / 18%);
+}
+
+.iconButton:focus-visible,
+.button:focus-visible,
+.dangerButton:focus-visible,
+.quietDanger:focus-visible {
+	outline: 2px solid var(--yellow);
+	outline-offset: 2px;
+}
+
+.prev,
+.next {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	background: rgb(10 10 12 / 55%);
+}
+
+.prev {
+	left: 1rem;
+}
+
+.next {
+	right: 1rem;
+}
+
+.bottomBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem 0.75rem;
+	padding: 0.875rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.button,
+.dangerButton,
+.quietDanger {
+	min-height: 2.75rem;
+	padding: 0 1.125rem;
+	border: 1px solid rgb(255 255 255 / 28%);
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.button:hover,
+.quietDanger:hover {
+	background: rgb(255 255 255 / 10%);
+}
+
+.quietDanger {
+	border-color: transparent;
+	color: #ff8a75;
+}
+
+.dangerButton {
+	border-color: var(--red);
+	background: var(--red);
+	color: #fff;
+}
+
+.dangerButton:hover {
+	background: #b02a17;
+}
+
+.button:disabled,
+.dangerButton:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+/* La portada actual, estampada en amarillo como en el marco de la galería */
+.coverStamp {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding: 0 0.875rem;
+	color: var(--yellow);
+	font-size: var(--text-sm);
+	font-stretch: var(--stretch-stamp);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.question {
+	font-size: var(--text-sm);
+}
+
+.error {
+	flex-basis: 100%;
+	margin: 0;
+	color: #ff8a75;
+	font-size: var(--text-sm);
+	text-align: center;
+}

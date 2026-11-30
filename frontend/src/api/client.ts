@@ -33,10 +33,12 @@ export function getFieldErrors(error: Error | null): Record<string, string> {
 }
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-	const response = await fetch(path, {
-		...init,
-		headers: { "Content-Type": "application/json", ...init?.headers },
-	});
+	// Solo los cuerpos JSON (string) llevan este Content-Type; con FormData lo pone el navegador
+	const headers = new Headers(init?.headers);
+	if (typeof init?.body === "string" && !headers.has("Content-Type")) {
+		headers.set("Content-Type", "application/json");
+	}
+	const response = await fetch(path, { ...init, headers });
 	if (!response.ok) {
 		throw await toApiError(response);
 	}

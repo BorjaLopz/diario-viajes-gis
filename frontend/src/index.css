@@ -1,3 +1,50 @@
+/*
+ * Sistema visual "Diapositiva": cada lugar es una diapositiva del carrusel.
+ * Los paneles son el marco (plástico mate, esquinas redondeadas), las fechas
+ * van estampadas en el marco y el mapa es la mesa de luz. El amarillo Kodachrome
+ * marca la selección y la acción principal; el rojo, solo favoritos y borrar.
+ */
+:root {
+	/* Superficies */
+	--mount: #f7f6f2;
+	--mount-raised: #ffffff;
+	--mount-sunken: #ecebe6;
+
+	/* Tinta */
+	--ink: #16161a;
+	--ink-2: #55545c;
+	--ink-3: #6c6b66;
+	--line: rgb(22 22 26 / 12%);
+	--line-strong: rgb(22 22 26 / 24%);
+	--hover: rgb(22 22 26 / 6%);
+
+	/* Kodachrome */
+	--yellow: #f2b705;
+	--yellow-soft: rgb(242 183 5 / 40%);
+	--red: #c8321e;
+	--red-ink: #a8260f;
+
+	/* Tipografía */
+	--font: "Archivo Variable", system-ui, sans-serif;
+	--stretch-stamp: 72%;
+	--text-xs: 0.75rem;
+	--text-sm: 0.875rem;
+	--text-md: 1rem;
+	--text-lg: 1.375rem;
+
+	/* Forma y profundidad */
+	--radius-sm: 0.375rem;
+	--radius-md: 0.625rem;
+	--radius-lg: 1rem;
+	--shadow-float: 0 1px 2px rgb(22 22 26 / 8%), 0 8px 24px rgb(22 22 26 / 14%);
+	--shadow-sheet: 0 2px 4px rgb(22 22 26 / 6%), 0 16px 48px rgb(22 22 26 / 22%);
+
+	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+	color-scheme: light;
+	accent-color: var(--ink);
+}
+
 html,
 body,
 #root {
@@ -5,23 +52,124 @@ body,
 	margin: 0;
 }
 
+/* Todo flota sobre el mapa a pantalla completa: nada debe crear scroll. Sin esto, el panel
+   lateral asoma por la derecha durante su animación de entrada, sale una barra de scroll
+   y el mapa encoge y salta */
+#root {
+	/* relative: los elementos flotantes (absolute) se posicionan respecto a #root y el recorte
+	   les afecta; sin él se posicionan respecto a la ventana y se escapan del clip */
+	position: relative;
+	overflow: clip;
+}
+
+body {
+	background: var(--mount-sunken);
+	color: var(--ink);
+	font-family: var(--font);
+	font-size: var(--text-md);
+	line-height: 1.45;
+	-webkit-font-smoothing: antialiased;
+	-webkit-tap-highlight-color: transparent;
+	caret-color: var(--ink);
+}
+
+::selection {
+	background: var(--yellow);
+	color: var(--ink);
+}
+
+:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--line-strong) transparent;
+}
+
 .map {
 	width: 100%;
 	height: 100%;
 }
 
-.map-error {
-	position: absolute;
-	top: 1rem;
-	left: 50%;
-	transform: translateX(-50%);
-	z-index: 1;
-	padding: 0.5rem 1rem;
-	background: #fff;
-	border: 1px solid #e4572e;
-	border-radius: 0.5rem;
+/* Mesa de luz: mapa base apagado para que destaquen los pines */
+.base-tiles {
+	filter: saturate(0.6) contrast(0.96) brightness(1.03);
 }
 
-body {
-	font-family: system-ui, sans-serif;
+.map-error {
+	position: absolute;
+	top: 4.5rem;
+	left: 50%;
+	z-index: 2;
+	transform: translateX(-50%);
+	max-width: calc(100% - 2rem);
+	box-sizing: border-box;
+	padding: 0.625rem 1rem;
+	border: 1px solid var(--red);
+	border-radius: var(--radius-md);
+	background: var(--mount-raised);
+	box-shadow: var(--shadow-float);
+	color: var(--red-ink);
+	font-size: var(--text-sm);
+}
+
+/* Controles de OpenLayers con el mismo lenguaje (con .map delante: ol.css se carga después y ganaría) */
+.map .ol-zoom {
+	top: auto;
+	right: auto;
+	bottom: 1.5rem;
+	left: 0.75rem;
+	padding: 0;
+	border-radius: var(--radius-md);
+	background: none;
+	box-shadow: var(--shadow-float);
+}
+
+.map .ol-zoom .ol-zoom-in,
+.map .ol-zoom .ol-zoom-out {
+	width: 2.5rem;
+	height: 2.5rem;
+	margin: 0;
+	border-radius: 0;
+	background: var(--mount-raised);
+	color: var(--ink);
+	font-family: var(--font);
+	font-size: 1.25rem;
+	font-weight: 500;
+}
+
+.map .ol-zoom .ol-zoom-in {
+	border-bottom: 1px solid var(--line);
+	border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.map .ol-zoom .ol-zoom-out {
+	border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.map .ol-zoom button:hover,
+.map .ol-zoom button:focus {
+	outline: none;
+	background: var(--mount);
+	color: var(--ink);
+}
+
+.map .ol-zoom button:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: -2px;
+}
+
+.map .ol-attribution {
+	border-radius: var(--radius-sm) 0 0 0;
+	font-family: var(--font);
+	font-size: var(--text-xs);
+}
+
+/* En pantallas táctiles se hace zoom con los dedos: los botones solo estorban */
+@media (pointer: coarse) {
+	.map .ol-zoom {
+		display: none;
+	}
 }

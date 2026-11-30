@@ -1,0 +1,99 @@
+.detail {
+	animation: enter 200ms var(--ease-out);
+}
+
+@keyframes enter {
+	from {
+		opacity: 0;
+		transform: translateX(12px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.detail {
+		animation: none;
+	}
+}
+
+.back {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2.5rem;
+	margin: 0.5rem -0.625rem 0;
+	padding: 0 0.625rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--ink-2);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	/* Que al subir el panel no quede pegado bajo la cabecera */
+	scroll-margin-top: 1rem;
+}
+
+.back:hover {
+	background: var(--hover);
+	color: var(--ink);
+}
+
+.header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-top: 0.5rem;
+}
+
+/* La fecha estampada en el marco, como título de la visita */
+.date {
+	margin: 0;
+	font-size: var(--text-lg);
+	font-stretch: var(--stretch-stamp);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.rating {
+	flex-shrink: 0;
+	color: var(--yellow);
+	font-size: var(--text-sm);
+	letter-spacing: 0.12em;
+	/* Contorno fino para que el amarillo se lea sobre fondo claro */
+	-webkit-text-stroke: 0.5px #b88a00;
+}
+
+.notes {
+	max-width: 65ch;
+	margin: 0.5rem 0 0;
+	color: var(--ink);
+	line-height: 1.55;
+	white-space: pre-line;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 1.25rem;
+	margin-top: 1rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--line);
+	font-size: var(--text-sm);
+}
+
+.error {
+	margin: 0.25rem 0 0;
+	color: var(--red-ink);
+	font-size: var(--text-sm);
+}
+
+.trip {
+	margin: 0.375rem 0 0;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}

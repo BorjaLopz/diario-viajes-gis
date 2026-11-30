@@ -1,0 +1,114 @@
+.intro {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.875rem;
+	margin-top: 0.5rem;
+	line-height: 1.55;
+}
+
+.intro p {
+	max-width: 60ch;
+	margin: 0;
+}
+
+.intro code {
+	font-size: 0.9em;
+}
+
+.privacy {
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}
+
+/* Botón principal que envuelve el input de archivo oculto */
+.fileButton {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding: 0 1.125rem;
+	border-radius: var(--radius-md);
+	background: var(--yellow);
+	color: var(--ink);
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.fileButton:hover {
+	background: #e0a800;
+}
+
+.fileButton:active {
+	transform: scale(0.97);
+}
+
+.fileButton input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+
+.fileButton:has(input:focus-visible) {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.message {
+	margin: 0.5rem 0 0;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}
+
+.error {
+	margin: 0;
+	padding: 0.625rem 0.75rem;
+	border-radius: var(--radius-md);
+	background: rgb(200 50 30 / 8%);
+	color: var(--red-ink);
+	font-size: var(--text-sm);
+}
+
+.summary {
+	font-weight: 600;
+}
+
+/* Tras importar: propuesta de guardar la casa detectada */
+.homeSuggestion {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.625rem;
+	padding: 0.875rem 1rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: var(--mount-raised);
+	font-size: var(--text-sm);
+}
+
+.homeButton {
+	min-height: 2.5rem;
+	padding: 0 1rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--yellow);
+	color: var(--ink);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.homeButton:hover:not(:disabled) {
+	background: #e0a800;
+}
+
+.homeButton:disabled {
+	opacity: 0.6;
+	cursor: default;
+}

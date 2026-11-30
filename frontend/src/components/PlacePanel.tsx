@@ -3,11 +3,19 @@ import type { JSX } from "react";
 import type { Place } from "../types/place";
 import SidePanel from "./SidePanel";
 import VisitForm from "./VisitForm";
-import VisitList from "./VisitList";
+import VisitDetail from "./VisitDetail";
+import VisitGrid from "./VisitGrid";
 import styles from "./PlacePanel.module.css";
 import buttons from "../styles/buttons.module.css";
 import { ApiError } from "../api/client";
 import { useDeletePlace } from "../hooks/useDeletePlace";
+import { usePlaceVisits } from "../hooks/usePlaceVisits";
+import type { Visit } from "../types/visit";
+
+const NO_VISITS: Visit[] = [];
+
+// Qué muestra el cuerpo de la ficha: la cuadrícula de visitas, el alta de una o una visita abierta
+type VisitView = { kind: "grid" } | { kind: "add" } | { kind: "visit"; visitId: number };
 
 const COUNTRY_NAMES = new Intl.DisplayNames(["es"], { type: "region" });
 
@@ -26,7 +34,8 @@ interface PlacePanelProps {
 }
 
 function PlacePanel({ place, onClose, onEdit, onDeleted }: PlacePanelProps): JSX.Element {
-	const [isAddingVisit, setIsAddingVisit] = useState(false);
+	const [visitView, setVisitView] = useState<VisitView>({ kind: "grid" });
+	const { data: visits = NO_VISITS, isPending, isError, error } = usePlaceVisits(place.id);
 	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 	const deleteMutation = useDeletePlace();
 
@@ -41,12 +50,24 @@ function PlacePanel({ place, onClose, onEdit, onDeleted }: PlacePanelProps): JSX
 
 	const country = COUNTRY_NAMES.of(place.countryCode) ?? place.countryCode;
 	const location = place.city ? `${place.city}, ${country}` : country;
+	const showGrid = (): void => setVisitView({ kind: "grid" });
+
+	// Se guarda el id y se deriva la visita: si se borra, deja de existir y se vuelve a la cuadrícula
+	const openVisit =
+		visitView.kind === "visit" ? visits.find((visit) => visit.id === visitView.visitId) : undefined;
+	if (openVisit) {
+		return (
+			<SidePanel title={place.name} subtitle={location} onClose={onClose}>
+				<VisitDetail key={openVisit.id} visit={openVisit} onBack={showGrid} />
+			</SidePanel>
+		);
+	}
 
 	return (
 		<SidePanel title={place.name} subtitle={location} onClose={onClose}>
 			{(place.favorite || place.wishlist) && (
 				<div className={styles.badges}>
-					{place.favorite && <span className={styles.badge}>Favorito</span>}
+					{place.favorite && <span className={`${styles.badge} ${styles.favorite}`}>Favorito</span>}
 					{place.wishlist && <span className={styles.badge}>Wishlist</span>}
 				</div>
 			)}
@@ -91,18 +112,22 @@ function PlacePanel({ place, onClose, onEdit, onDeleted }: PlacePanelProps): JSX
 
 			<div className={styles.sectionHeader}>
 				<h3 className={styles.sectionTitle}>Visitas</h3>
-				{!isAddingVisit && (
-					<button type="button" className={buttons.link} onClick={() => setIsAddingVisit(true)}>
-						+ Añadir visita
-					</button>
-				)}
+				{visits.length > 0 && <span className={styles.count}>{visits.length}</span>}
 			</div>
 
-			{isAddingVisit && (
-				<VisitForm placeId={place.id} onDone={() => setIsAddingVisit(false)} visit={null} />
+			{visitView.kind === "add" ? (
+				<VisitForm placeId={place.id} onDone={showGrid} visit={null} />
+			) : isPending ? (
+				<p className={styles.message}>Cargando visitas…</p>
+			) : isError ? (
+				<p className={styles.message}>{error.message}</p>
+			) : (
+				<VisitGrid
+					visits={visits}
+					onSelect={(visitId) => setVisitView({ kind: "visit", visitId })}
+					onAdd={() => setVisitView({ kind: "add" })}
+				/>
 			)}
-
-			<VisitList placeId={place.id} />
 		</SidePanel>
 	);
 }

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { createVisit, updateVisit } from "../api/visits";
 import type { Visit, VisitRequest } from "../types/visit";
-import { placeVisitsQueryKey } from "./usePlaceVisits";
+import { PLACES_QUERY_KEY } from "./usePlaces";
 
 // visitId null = alta; con id = edición
 export function useSaveVisit(
@@ -14,6 +14,7 @@ export function useSaveVisit(
 	return useMutation({
 		mutationFn: (request: VisitRequest) =>
 			visitId === null ? createVisit(placeId, request) : updateVisit(visitId, request),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: placeVisitsQueryKey(placeId) }),
+		// ["places"] incluye las visitas de cada lugar y la lista de lugares (año de la portada en el mapa)
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: PLACES_QUERY_KEY }),
 	});
 }

@@ -1,6 +1,7 @@
 package com.borjalopez.diarioviajes.place.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public record PlaceResponse(
 		Long id,
@@ -12,6 +13,14 @@ public record PlaceResponse(
 		boolean favorite,
 		boolean wishlist,
 		String notes,
+		// Para el mapa: número de visitas y portada de la visita más reciente con fotos
+		long visitCount,
+		String coverThumbnailUrl,
+		Integer coverYear,
+		// Viajes en los que se visitó, del más reciente al más antiguo (vacía si ninguno)
+		List<Long> tripIds,
+		// Años con alguna visita, de menor a mayor (vacía si ninguna)
+		List<Integer> visitYears,
 		Instant createdAt) {
 
 }

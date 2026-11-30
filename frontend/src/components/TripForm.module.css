@@ -1,0 +1,103 @@
+/* Vista previa grande de la chincheta, sobre la "mesa de luz" */
+.preview {
+	display: flex;
+	justify-content: center;
+	padding: 1rem 0 0.75rem;
+	border-radius: var(--radius-md);
+	background: var(--mount-sunken);
+}
+
+.group {
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.legend {
+	margin-bottom: 0.5rem;
+	padding: 0;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.swatches,
+.shapes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+/* Los radios van ocultos dentro de cada muestra; el marco indica la elegida */
+.swatches input,
+.shapes input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+
+.swatch,
+.customColor {
+	position: relative;
+	box-sizing: border-box;
+	width: 2.25rem;
+	height: 2.25rem;
+	border: 2px solid var(--mount-raised);
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px var(--line-strong);
+	cursor: pointer;
+	transition: box-shadow 150ms var(--ease-out);
+}
+
+.swatch:has(input:checked),
+.customColor[data-checked="true"] {
+	box-shadow: 0 0 0 2px var(--ink);
+}
+
+.swatch:has(input:focus-visible),
+.customColor:has(input:focus-visible),
+.shape:has(input:focus-visible) {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+}
+
+/* Arcoíris: "cualquier otro color" */
+.customColor {
+	background: conic-gradient(#e0381f, #f2b705, #3a9a4a, #1f9e9a, #2f6fd6, #d94c8a, #e0381f);
+}
+
+.shape {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 3rem;
+	height: 3rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: var(--mount-raised);
+	cursor: pointer;
+	transition:
+		border-color 150ms var(--ease-out),
+		background-color 150ms var(--ease-out);
+}
+
+.shape:hover {
+	border-color: var(--line-strong);
+}
+
+.shape:has(input:checked) {
+	border-color: var(--ink);
+	background: var(--mount-sunken);
+}
+
+.danger {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 1rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--line);
+	font-size: var(--text-sm);
+}

@@ -1,0 +1,147 @@
+/* Barra flotante abajo, centrada: los años como fechas estampadas en el marco */
+.timeline {
+	position: absolute;
+	bottom: 1.5rem;
+	left: 50%;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	box-sizing: border-box;
+	/* Deja sitio a los botones de zoom (izquierda) y a la atribución (derecha) */
+	max-width: min(46rem, calc(100% - 8rem));
+	padding: 0.3125rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
+	background: var(--mount-raised);
+	box-shadow: var(--shadow-float);
+	transform: translateX(-50%);
+	transition:
+		opacity 150ms var(--ease-out),
+		visibility 150ms;
+}
+
+.timeline[data-hidden="true"] {
+	visibility: hidden;
+	opacity: 0;
+}
+
+.play {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--ink);
+	color: var(--mount-raised);
+	cursor: pointer;
+	transition: transform 100ms var(--ease-out);
+}
+
+.play:active {
+	transform: scale(0.94);
+}
+
+/* Solo los años hacen scroll; reproducir y el resumen quedan siempre a mano */
+.years {
+	display: flex;
+	flex: 1;
+	gap: 0.125rem;
+	min-width: 0;
+	margin: 0;
+	/* Mismo ancho que el difuminado: los años de los extremos ("Todos", el último) quedan
+	   enteros cuando no hay scroll; solo se difuminan si hay más años por ver */
+	padding: 0 0.75rem;
+	scroll-padding-inline: 0.75rem;
+	overflow-x: auto;
+	scrollbar-width: none;
+	list-style: none;
+	/* Difumina los bordes para insinuar que hay más años */
+	mask-image: linear-gradient(
+		90deg,
+		transparent,
+		#000 0.75rem,
+		#000 calc(100% - 0.75rem),
+		transparent
+	);
+}
+
+.years li {
+	flex-shrink: 0;
+}
+
+.year {
+	height: 2.5rem;
+	padding: 0 0.75rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+	background: none;
+	color: var(--ink-2);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-stretch: var(--stretch-stamp);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		color 150ms var(--ease-out);
+}
+
+.year:hover {
+	background: var(--hover);
+	color: var(--ink);
+}
+
+/* Año activo: amarillo Kodachrome, como la selección en el mapa */
+.year[aria-pressed="true"] {
+	border-color: var(--yellow);
+	background: rgb(242 183 5 / 18%);
+	color: var(--ink);
+}
+
+.summary {
+	flex-shrink: 0;
+	height: 2.5rem;
+	padding: 0 1rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--yellow);
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.summary:hover {
+	background: #e0a800;
+}
+
+.summary:active {
+	transform: scale(0.97);
+}
+
+@media (max-width: 640px) {
+	/* Por encima del botón de atribución del mapa (abajo a la derecha) */
+	.timeline {
+		bottom: calc(3.25rem + env(safe-area-inset-bottom));
+		width: calc(100% - 1.5rem);
+		max-width: none;
+	}
+
+	.summary {
+		padding: 0 0.875rem;
+	}
+
+	.summaryDetail {
+		display: none;
+	}
+}

@@ -7,6 +7,10 @@ export interface Visit {
 	datePrecision: DatePrecision;
 	rating: number | null;
 	notes: string | null;
+	// Miniatura de la portada (la marcada o, si no hay, la primera foto); null sin fotos
+	coverThumbnailUrl: string | null;
+	// Viaje al que pertenece; null si ninguno
+	tripId: number | null;
 	createdAt: string;
 }
 

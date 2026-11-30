@@ -1,0 +1,56 @@
+/* Arriba a la derecha sobre el mapa; en el móvil, bajo el buscador */
+.actions {
+	position: absolute;
+	top: 0.75rem;
+	right: 0.75rem;
+	z-index: 2;
+	display: flex;
+	gap: 0.5rem;
+	transition:
+		opacity 150ms var(--ease-out),
+		visibility 150ms;
+}
+
+.actions[data-hidden="true"] {
+	visibility: hidden;
+	opacity: 0;
+}
+
+.button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	height: 3rem;
+	padding: 0 1rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
+	background: var(--mount-raised);
+	box-shadow: var(--shadow-float);
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.button:hover {
+	background: var(--mount);
+}
+
+.button:active {
+	transform: scale(0.97);
+}
+
+@media (max-width: 640px) {
+	.actions {
+		top: 4.25rem;
+	}
+
+	.button {
+		height: 2.5rem;
+		padding: 0 0.875rem;
+	}
+}

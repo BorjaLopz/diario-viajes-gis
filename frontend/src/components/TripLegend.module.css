@@ -1,0 +1,153 @@
+/* Bajo el buscador, a la izquierda; el desplegable de resultados queda por encima */
+.legend {
+	position: absolute;
+	top: 4.5rem;
+	left: 0.75rem;
+	z-index: 1;
+	box-sizing: border-box;
+	width: min(16rem, calc(100% - 1.5rem));
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
+	background: var(--mount-raised);
+	box-shadow: var(--shadow-float);
+}
+
+.summary {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2.75rem;
+	padding: 0 0.875rem;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+}
+
+.summary::-webkit-details-marker {
+	display: none;
+}
+
+/* Flecha que gira al abrir */
+.summary::after {
+	content: "";
+	width: 0.4rem;
+	height: 0.4rem;
+	margin-left: 0.125rem;
+	border-right: 1.5px solid currentColor;
+	border-bottom: 1.5px solid currentColor;
+	transform: rotate(45deg) translateY(-0.125rem);
+	transition: transform 150ms var(--ease-out);
+}
+
+.legend[open] .summary::after {
+	transform: rotate(-135deg) translateY(-0.125rem);
+}
+
+.summaryText {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.count,
+.places {
+	color: var(--ink-3);
+	font-size: var(--text-xs);
+	font-stretch: var(--stretch-stamp);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+}
+
+.list {
+	max-height: min(22rem, 45dvh);
+	margin: 0;
+	padding: 0.25rem 0.375rem 0.375rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-top: 1px solid var(--line);
+	list-style: none;
+}
+
+.item,
+.showAll {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0 0.5rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--text-sm);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.item:hover,
+.showAll:hover {
+	background: var(--hover);
+}
+
+/* Viaje filtrado: marco amarillo como la selección en el mapa */
+.item[aria-pressed="true"] {
+	border-color: var(--yellow);
+	background: rgb(242 183 5 / 14%);
+	font-weight: 600;
+}
+
+.item img {
+	flex-shrink: 0;
+}
+
+.name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.showAll {
+	color: var(--ink-2);
+	font-weight: 600;
+}
+
+/* Móvil: bajo los botones de viajes e importación */
+@media (max-width: 640px) {
+	.legend {
+		top: 7.25rem;
+		width: min(14rem, calc(100% - 1.5rem));
+	}
+}
+
+/* Pie de la leyenda: abre la edición de viajes */
+.edit {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	min-height: 2.75rem;
+	padding: 0 0.875rem;
+	border: none;
+	border-top: 1px solid var(--line);
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.edit:hover {
+	background: var(--hover);
+}

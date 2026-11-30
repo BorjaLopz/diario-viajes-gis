@@ -8,6 +8,14 @@ export interface Place {
 	favorite: boolean;
 	wishlist: boolean;
 	notes: string | null;
+	// Para el mapa: número de visitas y portada de la visita más reciente con fotos
+	visitCount: number;
+	coverThumbnailUrl: string | null;
+	coverYear: number | null;
+	// Viajes en los que se visitó, del más reciente al más antiguo; el primero da el estilo del pin
+	tripIds: number[];
+	// Años con alguna visita, de menor a mayor (vacía si ninguna)
+	visitYears: number[];
 	createdAt: string;
 }
 

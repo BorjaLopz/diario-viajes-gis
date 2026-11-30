@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import org.hibernate.annotations.CreationTimestamp;
 
 import com.borjalopez.diarioviajes.place.Place;
+import com.borjalopez.diarioviajes.trip.Trip;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,6 +36,11 @@ public class Visit {
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "place_id")
 	private Place place;
+
+	// Opcional: null si la visita no forma parte de ningún viaje
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "trip_id")
+	private Trip trip;
 
 	private Short rating;
 

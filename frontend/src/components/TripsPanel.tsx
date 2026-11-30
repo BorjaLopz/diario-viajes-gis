@@ -1,0 +1,87 @@
+import { useState } from "react";
+import type { JSX } from "react";
+import type { Trip } from "../types/trip";
+import { formatDateRange } from "../utils/formatDateRange";
+import MarkerIcon from "./MarkerIcon";
+import SidePanel from "./SidePanel";
+import TripForm from "./TripForm";
+import buttons from "../styles/buttons.module.css";
+import styles from "./TripsPanel.module.css";
+
+interface TripsPanelProps {
+	trips: Trip[];
+	placeCountByTrip: ReadonlyMap<number, number>;
+	onClose: () => void;
+	onShowTrip: (tripId: number) => void;
+}
+
+// Lista de viajes para cambiar nombre, color y forma de la chincheta
+function TripsPanel({
+	trips,
+	placeCountByTrip,
+	onClose,
+	onShowTrip,
+}: TripsPanelProps): JSX.Element {
+	const [editingTripId, setEditingTripId] = useState<number | null>(null);
+	// Se deriva del id: si el viaje se borra, se vuelve solo a la lista
+	const editingTrip = trips.find((trip) => trip.id === editingTripId) ?? null;
+
+	if (editingTrip) {
+		return (
+			<SidePanel
+				title="Editar viaje"
+				subtitle={formatDateRange(editingTrip.startDate, editingTrip.endDate)}
+				onClose={onClose}
+			>
+				<TripForm key={editingTrip.id} trip={editingTrip} onDone={() => setEditingTripId(null)} />
+			</SidePanel>
+		);
+	}
+
+	return (
+		<SidePanel title="Viajes" subtitle={`${trips.length} viajes`} onClose={onClose}>
+			{trips.length === 0 ? (
+				<p className={styles.empty}>
+					Aún no hay viajes. Impórtalos desde la Cronología de Google Maps.
+				</p>
+			) : (
+				<ul className={styles.list}>
+					{trips.map((trip) => {
+						const placeCount = placeCountByTrip.get(trip.id) ?? 0;
+						return (
+							<li key={trip.id} className={styles.item}>
+								<MarkerIcon color={trip.color} shape={trip.markerShape} size={32} />
+								<div className={styles.body}>
+									<span className={styles.name}>{trip.name}</span>
+									<span className={styles.meta}>
+										{formatDateRange(trip.startDate, trip.endDate)} · {placeCount}{" "}
+										{placeCount === 1 ? "lugar" : "lugares"}
+									</span>
+									<div className={styles.actions}>
+										<button
+											type="button"
+											className={buttons.link}
+											onClick={() => setEditingTripId(trip.id)}
+										>
+											Editar
+										</button>
+										<button
+											type="button"
+											className={buttons.link}
+											onClick={() => onShowTrip(trip.id)}
+											disabled={placeCount === 0}
+										>
+											Ver en el mapa
+										</button>
+									</div>
+								</div>
+							</li>
+						);
+					})}
+				</ul>
+			)}
+		</SidePanel>
+	);
+}
+
+export default TripsPanel;

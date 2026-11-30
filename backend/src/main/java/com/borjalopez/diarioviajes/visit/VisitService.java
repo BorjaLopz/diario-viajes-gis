@@ -2,6 +2,7 @@ package com.borjalopez.diarioviajes.visit;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,11 +30,11 @@ public class VisitService {
 			throw new PlaceNotFoundException(placeId);
 		}
 
-		return visitRepository.findByPlaceIdOrderByVisitDateDesc(placeId).stream().map(this::toResponse).toList();
+		return toResponses(visitRepository.findByPlaceIdOrderByVisitDateDesc(placeId));
 	}
 
 	public VisitResponse findById(Long id) {
-		return toResponse(getVisit(id));
+		return toResponses(List.of(getVisit(id))).getFirst();
 	}
 
 	@Transactional
@@ -43,14 +44,15 @@ public class VisitService {
 		Visit visit = new Visit();
 		visit.setPlace(place);
 		applyRequest(visit, request);
-		return toResponse(visitRepository.save(visit));
+		// Una visita recién creada aún no tiene fotos: no hay portada que buscar
+		return toResponse(visitRepository.save(visit), null);
 	}
 
 	@Transactional
 	public VisitResponse update(Long id, VisitRequest request) {
 		Visit visit = getVisit(id);
 		applyRequest(visit, request);
-		return toResponse(visit);
+		return toResponses(List.of(visit)).getFirst();
 	}
 
 	@Transactional
@@ -84,7 +86,16 @@ public class VisitService {
 		};
 	}
 
-	private VisitResponse toResponse(Visit visit) {
+	// Las portadas de todas las visitas salen de una sola consulta (evita N+1)
+	private List<VisitResponse> toResponses(List<Visit> visits) {
+		Map<Long, String> coverUrls = photoService.findCoverThumbnailUrls(
+				visits.stream().map(Visit::getId).toList());
+		return visits.stream()
+				.map(visit -> toResponse(visit, coverUrls.get(visit.getId())))
+				.toList();
+	}
+
+	private VisitResponse toResponse(Visit visit, String coverThumbnailUrl) {
 		return new VisitResponse(
 				visit.getId(),
 				visit.getPlace().getId(),
@@ -92,6 +103,9 @@ public class VisitService {
 				visit.getDatePrecision(),
 				visit.getRating(),
 				visit.getNotes(),
+				coverThumbnailUrl,
+				// getId() de un proxy LAZY no lanza consulta: Hibernate ya conoce el id
+				visit.getTrip() != null ? visit.getTrip().getId() : null,
 				visit.getCreatedAt());
 	}
 

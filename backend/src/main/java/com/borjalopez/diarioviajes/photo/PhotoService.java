@@ -2,8 +2,11 @@ package com.borjalopez.diarioviajes.photo;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.locationtech.jts.geom.Point;
@@ -77,6 +80,17 @@ public class PhotoService {
 		return photoRepository.findByVisitIdOrderByTakenAtAscIdAsc(visitId).stream()
 				.map(this::toResponse)
 				.toList();
+	}
+
+	// URL de la miniatura de portada de cada visita (visitId -> URL); las visitas sin fotos no
+	// aparecen en el mapa
+	public Map<Long, String> findCoverThumbnailUrls(Collection<Long> visitIds) {
+		// "IN ()" vacío no es SQL válido: sin visitas no hay nada que buscar
+		if (visitIds.isEmpty()) {
+			return Map.of();
+		}
+		return photoRepository.findCovers(visitIds).stream()
+				.collect(Collectors.toMap(VisitCover::getVisitId, cover -> PhotoUrls.thumbnail(cover.getPhotoId())));
 	}
 
 	public PhotoFile loadFile(Long id) {
@@ -195,8 +209,8 @@ public class PhotoService {
 		return new PhotoResponse(
 				id,
 				photo.getVisit().getId(),
-				"/api/photos/" + id + "/file",
-				photo.getThumbnailPath() != null ? "/api/photos/" + id + "/thumbnail" : null,
+				PhotoUrls.file(id),
+				photo.getThumbnailPath() != null ? PhotoUrls.thumbnail(id) : null,
 				photo.getOriginalFilename(),
 				photo.getMimeType(),
 				photo.getSizeBytes(),

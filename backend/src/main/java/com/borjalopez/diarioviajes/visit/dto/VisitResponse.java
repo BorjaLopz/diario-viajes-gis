@@ -12,6 +12,10 @@ public record VisitResponse(
 		DatePrecision datePrecision,
 		Short rating,
 		String notes,
+		// Miniatura de la portada (la marcada o, si no hay, la primera foto); null sin fotos
+		String coverThumbnailUrl,
+		// Viaje al que pertenece; null si ninguno
+		Long tripId,
 		Instant createdAt) {
 
 }
