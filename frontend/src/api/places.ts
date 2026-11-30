@@ -18,3 +18,7 @@ export function updatePlace(placeId: number, request: PlaceRequest): Promise<Pla
 		body: JSON.stringify(request),
 	});
 }
+
+export function deletePlace(placeId: number): Promise<void> {
+	return apiRequest<void>(`/api/places/${placeId}`, { method: "DELETE" });
+}

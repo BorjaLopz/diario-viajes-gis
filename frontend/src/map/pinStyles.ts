@@ -52,3 +52,15 @@ export function pinStyleFor(place: Place, isSelected: boolean): Style {
 		zIndex,
 	});
 }
+
+export const DRAFT_PIN_STYLE = new Style({
+	image: new CircleStyle({
+		radius: 9,
+		fill: new Fill({ color: "rgba(228, 87, 46, 0.35)" }),
+		stroke: new Stroke({
+			color: ACCENT_COLOR,
+			width: 2,
+			lineDash: [4, 3],
+		}),
+	}),
+});

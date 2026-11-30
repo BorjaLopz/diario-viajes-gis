@@ -10,7 +10,8 @@ import OSM from "ol/source/OSM";
 import VectorSource from "ol/source/Vector";
 import { fromLonLat, toLonLat } from "ol/proj";
 import "ol/ol.css";
-import { pinStyleFor } from "../map/pinStyles";
+import { DRAFT_PIN_STYLE, pinStyleFor } from "../map/pinStyles";
+import type { Coordinates } from "../types/geo";
 import type { Place } from "../types/place";
 
 // [longitud, latitud]: centro de la península
@@ -27,15 +28,24 @@ const FIT_DURATION_MS = 600;
 interface MapViewProps {
 	places: Place[];
 	selectedPlaceId: number | null;
+	// Punto del formulario de alta (pin provisional); null si no se está creando nada
+	draftLocation: Coordinates | null;
 	onPinClick: (placeId: number) => void;
 	onMapClick: (latitude: number, longitude: number) => void;
 }
 
-function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewProps): JSX.Element {
+function MapView({
+	places,
+	selectedPlaceId,
+	draftLocation,
+	onPinClick,
+	onMapClick,
+}: MapViewProps): JSX.Element {
 	const mapElementRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<OlMap | null>(null);
 	const hasFittedRef = useRef(false);
 	const [vectorSource] = useState(() => new VectorSource());
+	const [draftSource] = useState(() => new VectorSource());
 
 	useEffect(() => {
 		const mapElement = mapElementRef.current;
@@ -43,9 +53,14 @@ function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewPro
 			return;
 		}
 
+		const pinLayer = new VectorLayer({ source: vectorSource });
 		const map = new OlMap({
 			target: mapElement,
-			layers: [new TileLayer({ source: new OSM() }), new VectorLayer({ source: vectorSource })],
+			layers: [
+				new TileLayer({ source: new OSM() }),
+				pinLayer,
+				new VectorLayer({ source: draftSource, style: DRAFT_PIN_STYLE }),
+			],
 			view: new View({
 				center: fromLonLat(INITIAL_CENTER),
 				zoom: INITIAL_ZOOM,
@@ -53,10 +68,14 @@ function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewPro
 		});
 		mapRef.current = map;
 
+		// Solo los pines de lugares son "clicables"; el provisional no
+		const hitOptions = {
+			hitTolerance: HIT_TOLERANCE,
+			layerFilter: (layer: unknown) => layer === pinLayer,
+		};
+
 		map.on("singleclick", (event) => {
-			const feature = map.forEachFeatureAtPixel(event.pixel, (clicked) => clicked, {
-				hitTolerance: HIT_TOLERANCE,
-			});
+			const feature = map.forEachFeatureAtPixel(event.pixel, (clicked) => clicked, hitOptions);
 			const placeId = feature?.getId();
 			if (typeof placeId === "number") {
 				onPinClick(placeId);
@@ -68,7 +87,7 @@ function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewPro
 		});
 
 		map.on("pointermove", (event) => {
-			const isOverPin = map.hasFeatureAtPixel(event.pixel, { hitTolerance: HIT_TOLERANCE });
+			const isOverPin = map.hasFeatureAtPixel(event.pixel, hitOptions);
 			mapElement.style.cursor = isOverPin ? "pointer" : "";
 		});
 
@@ -77,7 +96,7 @@ function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewPro
 			mapRef.current = null;
 			hasFittedRef.current = false;
 		};
-	}, [vectorSource, onPinClick, onMapClick]);
+	}, [vectorSource, draftSource, onPinClick, onMapClick]);
 
 	useEffect(() => {
 		vectorSource.clear();
@@ -93,6 +112,15 @@ function MapView({ places, selectedPlaceId, onPinClick, onMapClick }: MapViewPro
 			}),
 		);
 	}, [places, selectedPlaceId, vectorSource]);
+
+	useEffect(() => {
+		draftSource.clear();
+		if (draftLocation) {
+			draftSource.addFeature(
+				new Feature(new Point(fromLonLat([draftLocation.longitude, draftLocation.latitude]))),
+			);
+		}
+	}, [draftLocation, draftSource]);
 
 	useEffect(() => {
 		const map = mapRef.current;

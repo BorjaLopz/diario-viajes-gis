@@ -29,18 +29,15 @@
 	font-size: 1rem;
 }
 
-.linkButton {
-	padding: 0;
-	border: none;
-	background: none;
-	color: #e4572e;
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
-}
-
 .placeActions {
 	display: flex;
 	gap: 1rem;
 	margin-top: 1rem;
+	align-items: center;
+}
+
+.deleteError {
+	margin: 0.5rem 0 0;
+	color: #c62828;
+	font-size: 0.9rem;
 }

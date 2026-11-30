@@ -1,0 +1,19 @@
+.link {
+	padding: 0;
+	border: none;
+	background: none;
+	color: #e4572e;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.danger {
+	composes: link;
+	color: #c62828;
+}
+
+.link:disabled {
+	opacity: 0.6;
+	cursor: default;
+}

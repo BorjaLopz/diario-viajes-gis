@@ -34,3 +34,17 @@
 	margin: 0;
 	color: #666;
 }
+
+.itemActions {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin-top: 0.5rem;
+	font-size: 0.9rem;
+}
+
+.error {
+	margin: 0.25rem 0 0;
+	color: #c62828;
+	font-size: 0.9rem;
+}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, JSX } from "react";
-import { useCreateVisit } from "../hooks/useCreateVisit";
-import type { DatePrecision, VisitRequest } from "../types/visit";
+import { useSaveVisit } from "../hooks/useSaveVisit";
+import type { DatePrecision, VisitRequest, Visit } from "../types/visit";
 
 import styles from "../styles/form.module.css";
 import {
@@ -29,15 +29,18 @@ const RATINGS = [1, 2, 3, 4, 5];
 
 interface VisitFormProps {
 	placeId: number;
+	visit: Visit | null;
 	onDone: () => void;
 }
 
-function VisitForm({ placeId, onDone }: VisitFormProps): JSX.Element {
-	const [precision, setPrecision] = useState<DatePrecision>("DAY");
-	const [dateValue, setDateValue] = useState("");
-	const [rating, setRating] = useState("");
-	const [notes, setNotes] = useState("");
-	const createVisitMutation = useCreateVisit(placeId);
+function VisitForm({ placeId, onDone, visit }: VisitFormProps): JSX.Element {
+	const [precision, setPrecision] = useState<DatePrecision>(visit?.datePrecision ?? "DAY");
+	const [dateValue, setDateValue] = useState(
+		visit ? isoDateToInput(visit.visitDate, visit.datePrecision) : "",
+	);
+	const [rating, setRating] = useState(visit?.rating?.toString() ?? "");
+	const [notes, setNotes] = useState(visit?.notes ?? "");
+	const saveVisitMutation = useSaveVisit(placeId, visit?.id ?? null);
 
 	function handlePrecisionChange(newPrecision: DatePrecision): void {
 		if (dateValue !== "") {
@@ -55,7 +58,7 @@ function VisitForm({ placeId, onDone }: VisitFormProps): JSX.Element {
 			rating: rating === "" ? null : Number(rating),
 			notes: trimmedNotes === "" ? null : trimmedNotes,
 		};
-		createVisitMutation.mutate(request, { onSuccess: onDone });
+		saveVisitMutation.mutate(request, { onSuccess: onDone });
 	}
 
 	return (
@@ -104,16 +107,18 @@ function VisitForm({ placeId, onDone }: VisitFormProps): JSX.Element {
 				<textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
 			</label>
 
-			{createVisitMutation.error && (
-				<p className={styles.error}>{createVisitMutation.error.message}</p>
-			)}
+			{saveVisitMutation.error && <p className={styles.error}>{saveVisitMutation.error.message}</p>}
 
 			<div className={styles.actions}>
 				<button type="button" onClick={onDone}>
 					Cancelar
 				</button>
-				<button type="submit" disabled={createVisitMutation.isPending}>
-					{createVisitMutation.isPending ? "Guardando…" : "Guardar visita"}
+				<button type="submit" disabled={saveVisitMutation.isPending}>
+					{saveVisitMutation.isPending
+						? "Guardando…"
+						: visit
+							? "Guardar cambios"
+							: "Guardar visita"}
 				</button>
 			</div>
 		</form>

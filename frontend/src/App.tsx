@@ -24,10 +24,14 @@ function App(): JSX.Element {
 	}, []);
 
 	const handleMapClick = useCallback((latitude: number, longitude: number) => {
-		// Si hay un panel abierto, el clic en el mapa solo lo cierra
-		setPanel((current) =>
-			current.mode === "closed" ? { mode: "create", latitude, longitude } : CLOSED_PANEL,
-		);
+		setPanel((current) => {
+			// Con el alta abierta, un nuevo clic solo mueve las coordenadas
+			if (current.mode === "closed" || current.mode === "create") {
+				return { mode: "create", latitude, longitude };
+			}
+			// Con la ficha o la edición abiertas, el clic en el mapa las cierra
+			return CLOSED_PANEL;
+		});
 	}, []);
 
 	const closePanel = (): void => setPanel(CLOSED_PANEL);
@@ -41,6 +45,7 @@ function App(): JSX.Element {
 			<MapView
 				places={places}
 				selectedPlaceId={selectedPlaceId}
+				draftLocation={panel.mode === "create" ? panel : null}
 				onPinClick={openPlace}
 				onMapClick={handleMapClick}
 			/>
@@ -51,6 +56,7 @@ function App(): JSX.Element {
 					place={selectedPlace}
 					onClose={closePanel}
 					onEdit={() => setPanel({ mode: "edit", placeId: selectedPlace.id })}
+					onDeleted={closePanel}
 				/>
 			)}
 
