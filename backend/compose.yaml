@@ -1,0 +1,28 @@
+# Backend en el NUC. Se levanta con: docker compose up -d --build
+# Las credenciales van en el archivo .env de esta misma carpeta (no se sube al repositorio;
+# plantilla en .env.example).
+services:
+  diario-backend:
+    build: .
+    image: diario-backend
+    container_name: diario-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PHOTOS_DIR: /data/photos
+    volumes:
+      - diario-photos:/data/photos
+    # Solo accesible desde el propio NUC (127.0.0.1): Tailscale Funnel lo publica con HTTPS
+    ports:
+      - "127.0.0.1:8090:8080"
+    networks:
+      - backend
+
+volumes:
+  diario-photos:
+
+networks:
+  # Red ya existente, compartida con postgis-diario
+  backend:
+    external: true

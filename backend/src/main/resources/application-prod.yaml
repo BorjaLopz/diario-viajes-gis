@@ -1,0 +1,19 @@
+# Producción: el backend corre en Docker en el NUC, en la red "backend" junto a postgis-diario.
+# Le llegan las peticiones de Netlify a través de Tailscale Funnel (HTTPS).
+spring:
+  datasource:
+    url: jdbc:postgresql://postgis-diario:5432/diario_viajes
+
+server:
+  # Respeta las cabeceras X-Forwarded-* del proxy (sabe que el navegador usa HTTPS)
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        # La cookie de sesión solo viaja por HTTPS
+        secure: true
+
+app:
+  photos:
+    # Carpeta dentro del contenedor; es un volumen Docker (ver backend/compose.yaml)
+    dir: ${PHOTOS_DIR:/data/photos}

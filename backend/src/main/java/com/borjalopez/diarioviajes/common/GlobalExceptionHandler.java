@@ -6,10 +6,13 @@ import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.borjalopez.diarioviajes.auth.TooManyLoginAttemptsException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -42,6 +45,17 @@ public class GlobalExceptionHandler {
 				"Request has invalid fields");
 		problem.setProperty("errors", errors);
 		return problem;
+	}
+
+	// Login fallido: mismo mensaje si falla el usuario o la contraseña, para no dar pistas
+	@ExceptionHandler(AuthenticationException.class)
+	public ProblemDetail handleAuthentication(AuthenticationException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos");
+	}
+
+	@ExceptionHandler(TooManyLoginAttemptsException.class)
+	public ProblemDetail handleTooManyLoginAttempts(TooManyLoginAttemptsException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
 	}
 
 	@ExceptionHandler(DataIntegrityViolationException.class)

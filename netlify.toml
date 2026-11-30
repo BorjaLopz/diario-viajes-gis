@@ -1,0 +1,17 @@
+# Despliegue del frontend en Netlify. El backend vive en el NUC: Netlify reenvía /api/* a él
+# (ver frontend/scripts/netlifyRedirects.mjs), así el navegador lo ve todo en el mismo dominio.
+[build]
+  base = "frontend"
+  command = "npm run build && node scripts/netlifyRedirects.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Cabeceras de seguridad básicas para el front
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"

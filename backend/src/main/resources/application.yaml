@@ -17,3 +17,19 @@ spring:
     multipart:
       max-file-size: 25MB
       max-request-size: 30MB
+
+server:
+  servlet:
+    session:
+      # Uso personal desde el móvil: la sesión dura 30 días (se pierde si se reinicia el backend)
+      timeout: 30d
+      cookie:
+        http-only: true
+        same-site: lax
+        max-age: 30d
+
+app:
+  # Único usuario de la app. Siempre por variables de entorno, nunca en el código
+  auth:
+    username: ${APP_USERNAME}
+    password: ${APP_PASSWORD}
