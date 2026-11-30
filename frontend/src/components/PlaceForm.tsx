@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { FormEvent, JSX } from "react";
 import { getFieldErrors } from "../api/client";
-import { useSavePlace } from "../hooks/useSavePlace";
+import { useReverseGeocode } from "../hooks/useReverseGeocode";
 import type { Place, PlaceRequest } from "../types/place";
 import SidePanel from "./SidePanel";
 import styles from "../styles/form.module.css";
+import { useSavePlace } from "../hooks/useSavePlace";
 
 const COORDINATE_DECIMALS = 5;
 
@@ -42,6 +43,10 @@ function emptyToNull(value: string): string | null {
 	return trimmed === "" ? null : trimmed;
 }
 
+// Campos que se autorrellenan con la geocodificación inversa
+type AutofillField = "city" | "countryCode";
+type EditedFields = Record<AutofillField, boolean>;
+
 interface PlaceFormProps {
 	// null para dar de alta un lugar nuevo
 	place: Place | null;
@@ -55,6 +60,19 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 	const [values, setValues] = useState<PlaceFormValues>(() =>
 		place ? toFormValues(place) : EMPTY_VALUES,
 	);
+	// En la edición mandan los valores guardados; en el alta, la sugerencia hasta que el usuario escriba
+	const [editedFields, setEditedFields] = useState<EditedFields>(() => ({
+		city: place !== null,
+		countryCode: place !== null,
+	}));
+	const reverseGeocodeQuery = useReverseGeocode(place ? null : { latitude, longitude });
+	const suggestion = reverseGeocodeQuery.data;
+	const city = editedFields.city ? values.city : (suggestion?.city ?? "");
+	const countryCode = editedFields.countryCode
+		? values.countryCode
+		: (suggestion?.countryCode ?? "");
+	const autofillPlaceholder = reverseGeocodeQuery.isFetching ? "Detectando…" : undefined;
+
 	const savePlaceMutation = useSavePlace(place?.id ?? null);
 	const fieldErrors = getFieldErrors(savePlaceMutation.error);
 	const hasFieldErrors = Object.keys(fieldErrors).length > 0;
@@ -63,12 +81,17 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 		setValues((current) => ({ ...current, [field]: value }));
 	}
 
+	function updateAutofillField(field: AutofillField, value: string): void {
+		updateField(field, value);
+		setEditedFields((current) => ({ ...current, [field]: true }));
+	}
+
 	function handleSubmit(event: FormEvent<HTMLFormElement>): void {
 		event.preventDefault();
 		const request: PlaceRequest = {
 			name: values.name.trim(),
-			city: emptyToNull(values.city),
-			countryCode: values.countryCode.trim().toUpperCase(),
+			city: emptyToNull(city),
+			countryCode: countryCode.trim().toUpperCase(),
 			latitude,
 			longitude,
 			favorite: values.favorite,
@@ -105,8 +128,9 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 					Ciudad
 					<input
 						type="text"
-						value={values.city}
-						onChange={(event) => updateField("city", event.target.value)}
+						value={city}
+						placeholder={autofillPlaceholder}
+						onChange={(event) => updateAutofillField("city", event.target.value)}
 					/>
 				</label>
 
@@ -118,8 +142,9 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 						maxLength={2}
 						pattern="[A-Za-z]{2}"
 						aria-invalid={Boolean(fieldErrors.countryCode)}
-						value={values.countryCode}
-						onChange={(event) => updateField("countryCode", event.target.value)}
+						value={countryCode}
+						placeholder={autofillPlaceholder}
+						onChange={(event) => updateAutofillField("countryCode", event.target.value)}
 					/>
 					{fieldErrors.countryCode && (
 						<span className={styles.fieldError}>{fieldErrors.countryCode}</span>

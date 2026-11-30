@@ -1,13 +1,14 @@
 import type { LonLatExtent } from "../types/geo";
 import type { SearchResult } from "../types/search";
 
-const PHOTON_URL = "https://photon.komoot.io/api/";
+const PHOTON_BASE_URL = "https://photon.komoot.io";
 const SEARCH_LIMIT = 5;
 
 // Forma de la respuesta de Photon (GeoJSON); solo tipamos lo que usamos
 interface PhotonProperties {
 	osm_type: string;
 	osm_id: number;
+	type?: string;
 	name?: string;
 	city?: string;
 	state?: string;
@@ -41,6 +42,8 @@ function toSearchResult(feature: PhotonFeature): SearchResult {
 	const description = [properties.city, properties.state, properties.country]
 		.filter((part) => part && part !== name)
 		.join(", ");
+	// Si el resultado es la propia ciudad, Photon la pone en name y no en city
+	const city = properties.city ?? (properties.type === "city" ? (properties.name ?? null) : null);
 
 	return {
 		id: `${properties.osm_type}${properties.osm_id}`,
@@ -49,17 +52,33 @@ function toSearchResult(feature: PhotonFeature): SearchResult {
 		latitude,
 		longitude,
 		extent: toExtent(properties.extent),
-		city: properties.city ?? null,
+		city,
 		countryCode: properties.countrycode ?? null,
 	};
 }
 
+async function fetchPhoton(url: string, signal?: AbortSignal): Promise<PhotonResponse> {
+	const response = await fetch(url, { signal });
+	if (!response.ok) {
+		throw new Error(`Error al consultar Photon (${response.status})`);
+	}
+	return (await response.json()) as PhotonResponse;
+}
+
 export async function searchPlaces(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
 	const params = new URLSearchParams({ q: query, limit: String(SEARCH_LIMIT) });
-	const response = await fetch(`${PHOTON_URL}?${params}`, { signal });
-	if (!response.ok) {
-		throw new Error(`Error al buscar (${response.status})`);
-	}
-	const data = (await response.json()) as PhotonResponse;
+	const data = await fetchPhoton(`${PHOTON_BASE_URL}/api/?${params}`, signal);
 	return data.features.map(toSearchResult);
+}
+
+// Sitio más cercano a unas coordenadas; null si no hay nada (p. ej. en mitad del mar)
+export async function reverseGeocode(
+	latitude: number,
+	longitude: number,
+	signal?: AbortSignal,
+): Promise<SearchResult | null> {
+	const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude) });
+	const data = await fetchPhoton(`${PHOTON_BASE_URL}/reverse?${params}`, signal);
+	const [nearest] = data.features;
+	return nearest ? toSearchResult(nearest) : null;
 }
