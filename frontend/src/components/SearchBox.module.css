@@ -1,0 +1,61 @@
+/* Arriba a la izquierda, a la derecha de los botones de zoom de OpenLayers */
+.searchBox {
+	position: absolute;
+	top: 0.5rem;
+	left: 3rem;
+	z-index: 1;
+	width: min(22rem, calc(100% - 4rem));
+}
+
+.input {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid #ccc;
+	border-radius: 0.5rem;
+	background: #fff;
+	font: inherit;
+}
+
+.panel {
+	margin-top: 0.25rem;
+	overflow: hidden;
+	border: 1px solid #ddd;
+	border-radius: 0.5rem;
+	background: #fff;
+}
+
+.status {
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	color: #666;
+	font-size: 0.9rem;
+}
+
+.results {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.result {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	padding: 0.5rem 0.75rem;
+	border: none;
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.result:hover,
+.result:focus-visible {
+	background: #f3f3f3;
+}
+
+.resultDescription {
+	color: #666;
+	font-size: 0.85rem;
+}

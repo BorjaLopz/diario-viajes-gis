@@ -1,10 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useRef } from "react";
 import type { JSX } from "react";
 import MapView from "./components/MapView";
 import PlaceForm from "./components/PlaceForm";
 import PlacePanel from "./components/PlacePanel";
 import { usePlaces } from "./hooks/usePlaces";
 import type { Place } from "./types/place";
+import SearchBox from "./components/SearchBox";
+import type { MapViewHandle } from "./components/MapView";
 
 type PanelState =
 	| { mode: "closed" }
@@ -18,6 +20,7 @@ const CLOSED_PANEL: PanelState = { mode: "closed" };
 function App(): JSX.Element {
 	const { data: places = NO_PLACES, error } = usePlaces();
 	const [panel, setPanel] = useState<PanelState>(CLOSED_PANEL);
+	const mapViewRef = useRef<MapViewHandle>(null);
 
 	const openPlace = useCallback((placeId: number) => {
 		setPanel({ mode: "view", placeId });
@@ -42,12 +45,14 @@ function App(): JSX.Element {
 	return (
 		<>
 			{error && <div className="map-error">{error.message}</div>}
+			<SearchBox onSelect={(result) => mapViewRef.current?.flyTo(result)} />
 			<MapView
 				places={places}
 				selectedPlaceId={selectedPlaceId}
 				draftLocation={panel.mode === "create" ? panel : null}
 				onPinClick={openPlace}
 				onMapClick={handleMapClick}
+				ref={mapViewRef}
 			/>
 
 			{panel.mode === "view" && selectedPlace && (

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { JSX } from "react";
+import { useEffect, useRef, useState, useImperativeHandle } from "react";
+import type { JSX, Ref } from "react";
 import OlMap from "ol/Map";
 import View from "ol/View";
 import Feature from "ol/Feature";
@@ -8,10 +8,10 @@ import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import OSM from "ol/source/OSM";
 import VectorSource from "ol/source/Vector";
-import { fromLonLat, toLonLat } from "ol/proj";
+import { fromLonLat, toLonLat, transformExtent } from "ol/proj";
 import "ol/ol.css";
 import { DRAFT_PIN_STYLE, pinStyleFor } from "../map/pinStyles";
-import type { Coordinates } from "../types/geo";
+import type { Coordinates, MapTarget } from "../types/geo";
 import type { Place } from "../types/place";
 
 // [longitud, latitud]: centro de la península
@@ -24,6 +24,13 @@ const FIT_PADDING = [64, 64, 64, 64];
 // Evita acercarse hasta el nivel de calle cuando solo hay un lugar
 const FIT_MAX_ZOOM = 12;
 const FIT_DURATION_MS = 600;
+// Zoom máximo al ir a un resultado de búsqueda (un punto concreto, un edificio...)
+const FOCUS_MAX_ZOOM = 16;
+
+// Órdenes que MapView acepta desde fuera (vía ref)
+export interface MapViewHandle {
+	flyTo: (target: MapTarget) => void;
+}
 
 interface MapViewProps {
 	places: Place[];
@@ -32,6 +39,7 @@ interface MapViewProps {
 	draftLocation: Coordinates | null;
 	onPinClick: (placeId: number) => void;
 	onMapClick: (latitude: number, longitude: number) => void;
+	ref?: Ref<MapViewHandle>;
 }
 
 function MapView({
@@ -40,6 +48,7 @@ function MapView({
 	draftLocation,
 	onPinClick,
 	onMapClick,
+	ref,
 }: MapViewProps): JSX.Element {
 	const mapElementRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<OlMap | null>(null);
@@ -135,6 +144,32 @@ function MapView({
 		});
 		hasFittedRef.current = true;
 	}, [places, vectorSource]);
+
+	useImperativeHandle(
+		ref,
+		() => ({
+			flyTo(target: MapTarget): void {
+				const view = mapRef.current?.getView();
+				if (!view) {
+					return;
+				}
+				if (target.extent) {
+					view.fit(transformExtent(target.extent, "EPSG:4326", "EPSG:3857"), {
+						padding: FIT_PADDING,
+						maxZoom: FOCUS_MAX_ZOOM,
+						duration: FIT_DURATION_MS,
+					});
+				} else {
+					view.animate({
+						center: fromLonLat([target.longitude, target.latitude]),
+						zoom: FOCUS_MAX_ZOOM,
+						duration: FIT_DURATION_MS,
+					});
+				}
+			},
+		}),
+		[],
+	);
 
 	return <div ref={mapElementRef} className="map" />;
 }
