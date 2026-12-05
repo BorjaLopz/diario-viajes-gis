@@ -63,6 +63,7 @@
 .chip[aria-pressed="true"] {
 	border-color: var(--yellow);
 	background: var(--yellow);
+	color: var(--on-yellow);
 }
 
 .count {
@@ -74,5 +75,5 @@
 }
 
 .chip[aria-pressed="true"] .count {
-	color: var(--ink);
+	color: var(--on-yellow);
 }

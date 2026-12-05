@@ -24,3 +24,18 @@ export function formatVisitDateShort(isoDate: string, precision: DatePrecision):
 	const date = new Date(year, month - 1, day);
 	return new Intl.DateTimeFormat("es-ES", SHORT_FORMAT_OPTIONS[precision]).format(date);
 }
+
+const STAMP_FORMAT_OPTIONS: Record<DatePrecision, Intl.DateTimeFormatOptions> = {
+	DAY: { day: "numeric", month: "short", year: "numeric" },
+	MONTH: { month: "short", year: "numeric" },
+	YEAR: { year: "numeric" },
+};
+
+// Para fechas estampadas con día: "12 jun 2025", "jun 2025" o "2025"
+export function formatVisitDateStamp(isoDate: string, precision: DatePrecision): string {
+	const [year, month, day] = isoDate.split("-").map(Number);
+	const date = new Date(year, month - 1, day);
+	return new Intl.DateTimeFormat("es-ES", STAMP_FORMAT_OPTIONS[precision])
+		.format(date)
+		.replace(/\./g, "");
+}

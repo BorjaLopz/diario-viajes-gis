@@ -104,7 +104,7 @@
 .primary {
 	border: none;
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 }
 
 .primary:hover {

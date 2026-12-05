@@ -165,7 +165,7 @@
 		0 1px 0 rgb(255 255 255 / 60%) inset,
 		0 30px 80px rgb(0 0 0 / 55%),
 		0 8px 20px rgb(0 0 0 / 35%);
-	color: var(--ink);
+	color: var(--black);
 	animation: mountIn 360ms var(--ease-out);
 }
 
@@ -198,7 +198,7 @@
 	padding: 0 0.875rem;
 	border: none;
 	border-radius: 999px;
-	background: var(--ink);
+	background: var(--black);
 	color: var(--cream);
 	font: inherit;
 	letter-spacing: 0.08em;
@@ -253,8 +253,8 @@
 
 .window[data-tone="yellow"] {
 	--tone-bg: var(--yellow);
-	--tone-ink: var(--ink);
-	--tone-accent: var(--ink);
+	--tone-ink: var(--black);
+	--tone-accent: var(--black);
 	--tone-soft: rgb(22 22 26 / 72%);
 	--tone-line: rgb(22 22 26 / 24%);
 }
@@ -430,7 +430,7 @@
 .country[data-new="true"] {
 	border-color: var(--yellow);
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--black);
 }
 
 .country[data-new="true"] .countryCode {
@@ -672,7 +672,7 @@
 }
 
 .routeMarker text {
-	fill: var(--ink);
+	fill: var(--black);
 	font-size: 8px;
 	font-weight: 800;
 	text-anchor: middle;
@@ -705,7 +705,7 @@
 	height: 1.25rem;
 	border-radius: 50%;
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--black);
 	font-size: 0.6875rem;
 	font-weight: 800;
 }

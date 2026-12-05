@@ -14,7 +14,7 @@
 	width: min(100%, 24rem);
 	padding: 0 0.75rem 0.75rem;
 	border-radius: 1.25rem;
-	background: linear-gradient(180deg, #f1eee5, #ebe8de);
+	background: linear-gradient(180deg, var(--frame-from), var(--frame-to));
 	box-shadow: var(--shadow-sheet);
 	animation: rise 360ms var(--ease-out);
 }
@@ -40,7 +40,7 @@
 	align-items: center;
 	min-height: 2.25rem;
 	margin: 0;
-	color: #8a877d;
+	color: var(--frame-stamp);
 	font-size: var(--text-xs);
 	font-stretch: var(--stretch-stamp);
 	font-weight: 700;
@@ -123,7 +123,7 @@
 	border: none;
 	border-radius: var(--radius-md);
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 	font: inherit;
 	font-weight: 700;
 	cursor: pointer;

@@ -8,10 +8,12 @@ interface YearTimelineProps {
 	timeline: YearTimelineState;
 	// Con un panel abierto se desvanece, como el dock
 	hidden: boolean;
+	// Con un año elegido: recorrer su ruta sobre el mapa
+	onShowRoute: (year: number) => void;
 }
 
 // Línea de tiempo sobre el dock: filtra por año y reproduce los años en orden
-function YearTimeline({ years, timeline, hidden }: YearTimelineProps): JSX.Element {
+function YearTimeline({ years, timeline, hidden, onShowRoute }: YearTimelineProps): JSX.Element {
 	const activeRef = useRef<HTMLButtonElement>(null);
 	const { year, playing } = timeline;
 
@@ -68,6 +70,29 @@ function YearTimeline({ years, timeline, hidden }: YearTimelineProps): JSX.Eleme
 					</li>
 				))}
 			</ol>
+
+			{year !== null && !playing && (
+				<button
+					type="button"
+					className={styles.route}
+					aria-label={`Ver la ruta de ${year}`}
+					onClick={() => onShowRoute(year)}
+				>
+					<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+						<circle cx="3.5" cy="12.5" r="1.75" fill="currentColor" />
+						<circle cx="12.5" cy="3.5" r="1.75" fill="currentColor" />
+						<path
+							d="M3.5 12.5c0-3 3-3 4.5-4.5s0-3 2-4.5h2.5"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.5"
+							strokeLinecap="round"
+							strokeDasharray="0.1 2.6"
+						/>
+					</svg>
+					Ruta
+				</button>
+			)}
 		</nav>
 	);
 }

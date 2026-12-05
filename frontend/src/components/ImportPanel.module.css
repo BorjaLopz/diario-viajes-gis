@@ -30,7 +30,7 @@
 	padding: 0 1.125rem;
 	border-radius: var(--radius-md);
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 	font-size: var(--text-sm);
 	font-weight: 600;
 	cursor: pointer;
@@ -97,7 +97,7 @@
 	border: none;
 	border-radius: var(--radius-md);
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 	font: inherit;
 	font-weight: 600;
 	cursor: pointer;

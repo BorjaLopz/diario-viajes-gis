@@ -3,26 +3,43 @@
  * Los paneles son el marco (plástico mate, esquinas redondeadas), las fechas
  * van estampadas en el marco y el mapa es la mesa de luz. El amarillo Kodachrome
  * marca la selección y la acción principal; el rojo, solo favoritos y borrar.
+ *
+ * Dos temas: oscuro antracita (por defecto) y claro (data-theme="light" en <html>, lo pone
+ * hooks/useTheme.ts; el script de index.html lo aplica antes de pintar para que no parpadee).
+ * Los tokens con nombre de uso (--solid, --on-yellow...) no cambian de sentido entre temas.
  */
 :root {
-	/* Superficies */
-	--mount: #f7f6f2;
-	--mount-raised: #ffffff;
-	--mount-sunken: #ecebe6;
+	/* Superficies: antracita */
+	--mount: #222327;
+	--mount-raised: #2b2c31;
+	--mount-sunken: #18191c;
 
-	/* Tinta */
-	--ink: #16161a;
-	--ink-2: #55545c;
-	--ink-3: #6c6b66;
-	--line: rgb(22 22 26 / 12%);
-	--line-strong: rgb(22 22 26 / 24%);
-	--hover: rgb(22 22 26 / 6%);
+	/* Tinta: texto claro, cálido como el papel */
+	--ink: #f0eee8;
+	--ink-2: #b9b7b0;
+	--ink-3: #8f8d87;
+	--line: rgb(255 255 255 / 10%);
+	--line-strong: rgb(255 255 255 / 20%);
+	--hover: rgb(255 255 255 / 7%);
+
+	/* Controles sólidos (dock, avatar): casi negros en los dos temas */
+	--solid: #111214;
+	--on-solid: #f0eee8;
 
 	/* Kodachrome */
 	--yellow: #f2b705;
-	--yellow-soft: rgb(242 183 5 / 40%);
-	--red: #c8321e;
-	--red-ink: #a8260f;
+	--yellow-soft: rgb(242 183 5 / 30%);
+	/* Texto sobre amarillo: siempre oscuro */
+	--on-yellow: #16161a;
+	--red: #e2513a;
+	--red-ink: #ff8f7a;
+	/* Marco de plástico de la diapositiva (login) */
+	--frame-from: #34353b;
+	--frame-to: #2d2e33;
+	--frame-stamp: #8f8d87;
+
+	/* Negro fijo (el resumen tiene sus propios colores, iguales en los dos temas) */
+	--black: #16161a;
 
 	/* Tipografía */
 	--font: "Archivo Variable", system-ui, sans-serif;
@@ -37,8 +54,8 @@
 	--radius-md: 0.625rem;
 	--radius-lg: 1rem;
 	--radius-pill: 999px;
-	--shadow-float: 0 1px 2px rgb(22 22 26 / 8%), 0 8px 24px rgb(22 22 26 / 14%);
-	--shadow-sheet: 0 2px 4px rgb(22 22 26 / 6%), 0 16px 48px rgb(22 22 26 / 22%);
+	--shadow-float: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 40%);
+	--shadow-sheet: 0 2px 4px rgb(0 0 0 / 25%), 0 16px 48px rgb(0 0 0 / 50%);
 
 	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -47,6 +64,37 @@
 	--dock-height: 4rem;
 	--timeline-bottom: calc(var(--dock-bottom) + var(--dock-height) + 0.5rem);
 	--timeline-height: 3.25rem;
+
+	color-scheme: dark;
+	accent-color: var(--yellow);
+}
+
+/* Tema claro: el crema original */
+:root[data-theme="light"] {
+	--mount: #f7f6f2;
+	--mount-raised: #ffffff;
+	--mount-sunken: #ecebe6;
+
+	--ink: #16161a;
+	--ink-2: #55545c;
+	--ink-3: #6c6b66;
+	--line: rgb(22 22 26 / 12%);
+	--line-strong: rgb(22 22 26 / 24%);
+	--hover: rgb(22 22 26 / 6%);
+
+	--solid: #16161a;
+	--on-solid: #ffffff;
+
+	--frame-from: #f1eee5;
+	--frame-to: #ebe8de;
+	--frame-stamp: #8a877d;
+
+	--yellow-soft: rgb(242 183 5 / 40%);
+	--red: #c8321e;
+	--red-ink: #a8260f;
+
+	--shadow-float: 0 1px 2px rgb(22 22 26 / 8%), 0 8px 24px rgb(22 22 26 / 14%);
+	--shadow-sheet: 0 2px 4px rgb(22 22 26 / 6%), 0 16px 48px rgb(22 22 26 / 22%);
 
 	color-scheme: light;
 	accent-color: var(--ink);
@@ -82,7 +130,7 @@ body {
 
 ::selection {
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 }
 
 :focus-visible {
@@ -103,6 +151,13 @@ body {
 /* Mesa de luz: mapa base apagado para que destaquen los pines */
 .base-tiles {
 	filter: saturate(0.6) contrast(0.96) brightness(1.03);
+}
+
+/* Mapa oscuro: el mismo OSM invertido. hue-rotate devuelve los tonos a su sitio (el agua sigue
+   azulada, los parques verdosos) y el resto lo lleva a un antracita apagado. Sin servicio de
+   teselas extra ni clave: CARTO Dark Matter pide API key */
+.map[data-map-style="dark"] .base-tiles {
+	filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(0.85) contrast(0.9);
 }
 
 .map-error {
@@ -170,6 +225,8 @@ body {
 
 .map .ol-attribution {
 	border-radius: var(--radius-sm) 0 0 0;
+	background: color-mix(in srgb, var(--mount-raised) 85%, transparent);
+	color: var(--ink-2);
 	font-family: var(--font);
 	font-size: var(--text-xs);
 }

@@ -12,7 +12,16 @@
 		/>
 		<meta name="apple-mobile-web-app-title" content="Diario" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-		<meta name="theme-color" content="#f7f6f2" />
+		<meta name="theme-color" content="#18191c" />
+		<!-- Tema guardado (utils/theme.ts) antes de pintar: sin esto se vería un instante el oscuro -->
+		<script>
+			try {
+				if (localStorage.getItem("diario.theme") === "light") {
+					document.documentElement.dataset.theme = "light";
+					document.querySelector('meta[name="theme-color"]').content = "#ecebe6";
+				}
+			} catch {}
+		</script>
 		<title>Diario de viajes</title>
 	</head>
 	<body>

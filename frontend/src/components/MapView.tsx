@@ -4,9 +4,12 @@ import OlMap from "ol/Map";
 import View from "ol/View";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
+import LineString from "ol/geom/LineString";
+import MultiPoint from "ol/geom/MultiPoint";
+import type { Coordinate } from "ol/coordinate";
 import TileLayer from "ol/layer/Tile";
-import VectorLayer from "ol/layer/Vector";
 import OSM from "ol/source/OSM";
+import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import Cluster from "ol/source/Cluster";
 import { fromLonLat, toLonLat, transformExtent } from "ol/proj";
@@ -18,8 +21,27 @@ import { pinVisibility } from "../map/placeFilter";
 import type { MapFilter } from "../map/placeFilter";
 import { DRAFT_PIN_STYLE, pinStyleFor } from "../map/pinStyles";
 import { clusterStyleFor } from "../map/clusterStyles";
+import type { MapStyle } from "../hooks/useMapStyle";
 import { slidePriority, slideStyleFor } from "../map/slideStyles";
 import { accuracyCircle, userLocationFeatures } from "../map/userLocation";
+import {
+	ROUTE_HEAD_STYLE,
+	ROUTE_LINE_STYLE,
+	ROUTE_STOP_STYLE,
+	routeDestinationStyle,
+	routePreviewStyle,
+} from "../map/routeStyles";
+import {
+	ROUTE_PADDING_DESKTOP,
+	ROUTE_PADDING_MOBILE,
+	applyCamera,
+	closeupCamera,
+	currentCamera,
+	mixCameras,
+	segmentCamera,
+} from "../map/routeCamera";
+import type { Camera } from "../map/routeCamera";
+import type { RouteFrame } from "../map/routeTimeline";
 import type { UserLocation } from "../hooks/useGeolocation";
 import type { Coordinates, MapTarget } from "../types/geo";
 import type { Place } from "../types/place";
@@ -70,6 +92,30 @@ export interface MapViewHandle {
 	fitTo: (points: Coordinates[]) => void;
 	// Encuadra tu posición con su círculo de precisión
 	showUserLocation: (location: UserLocation) => void;
+	// Ruta animada: se carga y encuadra con showRoute y se avanza con setRouteFrame (la fase de
+	// la coreografía en curso, ver map/routeTimeline.ts)
+	showRoute: (stops: RouteStop[]) => void;
+	setRouteFrame: (frame: RouteFrame) => void;
+	clearRoute: () => void;
+}
+
+export interface RouteStop extends Coordinates {
+	name: string;
+}
+
+// Tras la última parada se vuelve a ver la ruta entera
+const ROUTE_OVERVIEW_DURATION_MS = 1200;
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+// Parte final del recorrido de un tramo en la que la cámara baja hacia el destino
+const LANDING_START = 0.6;
+
+function easeInOutCubic(value: number): number {
+	return value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2;
+}
+
+// Arranca y frena suave: el punto sale despacio de una parada y llega despacio a la siguiente
+function smoothstep(value: number): number {
+	return value * value * (3 - 2 * value);
 }
 
 interface MapViewProps {
@@ -84,6 +130,8 @@ interface MapViewProps {
 	draftLocation: Coordinates | null;
 	// Tu posición (punto azul); null si no se ha pedido o se ha descartado
 	userLocation: UserLocation | null;
+	// Mapa base claro u oscuro (el mismo OSM; el oscuro es un filtro CSS, ver index.css)
+	mapStyle: MapStyle;
 	onPinClick: (placeId: number) => void;
 	onMapClick: (latitude: number, longitude: number) => void;
 	ref?: Ref<MapViewHandle>;
@@ -96,6 +144,7 @@ function MapView({
 	selectedPlaceId,
 	draftLocation,
 	userLocation,
+	mapStyle,
 	onPinClick,
 	onMapClick,
 	ref,
@@ -109,6 +158,14 @@ function MapView({
 	const [draftSource] = useState(() => new VectorSource());
 	const [slideSource] = useState(() => new VectorSource());
 	const [userLocationSource] = useState(() => new VectorSource());
+	// Línea y paradas de la ruta (bajo las chinchetas) y el punto que avanza (encima)
+	const [routeSource] = useState(() => new VectorSource());
+	const [routeHeadSource] = useState(() => new VectorSource());
+	const routeStopsRef = useRef<Coordinate[]>([]);
+	const routeNamesRef = useRef<string[]>([]);
+	// Momento del fotograma anterior (para el paso de la cámara) y si ya se encuadró el final
+	const routeIntroFromRef = useRef<Camera | null>(null);
+	const routeOverviewRef = useRef(false);
 
 	useEffect(() => {
 		const mapElement = mapElementRef.current;
@@ -172,14 +229,18 @@ function MapView({
 			target: mapElement,
 			layers: [
 				// Clase propia para apagar el mapa base desde CSS sin tocar los pines
-				new TileLayer({ source: new OSM(), className: "base-tiles" }),
+				// preload: mientras llegan las teselas de un zoom, se ven las de menos detalle (borrosas)
+				// en vez de huecos grises; importa al acercarse en la ruta
+				new TileLayer({ source: new OSM(), className: "base-tiles", preload: Infinity }),
 				// Debajo de las chinchetas: una diapositiva nunca tapa la chincheta de otro lugar
 				slideLayer,
+				new VectorLayer({ source: routeSource }),
 				clusterLayer,
 				pinLayer,
 				selectedLayer,
 				// Por encima de las chinchetas: si estás junto a un lugar, el punto azul sigue viéndose
 				new VectorLayer({ source: userLocationSource }),
+				new VectorLayer({ source: routeHeadSource, style: ROUTE_HEAD_STYLE }),
 				new VectorLayer({ source: draftSource, style: DRAFT_PIN_STYLE }),
 			],
 			view: new View({
@@ -239,6 +300,8 @@ function MapView({
 	}, [
 		vectorSource,
 		selectedSource,
+		routeSource,
+		routeHeadSource,
 		draftSource,
 		slideSource,
 		userLocationSource,
@@ -359,6 +422,135 @@ function MapView({
 					duration: FIT_DURATION_MS,
 				});
 			},
+			showRoute(stops: RouteStop[]): void {
+				const coordinates = stops.map((stop) => fromLonLat([stop.longitude, stop.latitude]));
+				routeStopsRef.current = coordinates;
+				routeNamesRef.current = stops.map((stop) => stop.name);
+				routeIntroFromRef.current = null;
+				routeOverviewRef.current = false;
+				routeSource.clear();
+				routeHeadSource.clear();
+				const view = mapRef.current?.getView();
+				if (!view || coordinates.length === 0) {
+					return;
+				}
+				const isMobile = (mapRef.current?.getSize()?.[0] ?? 0) <= MOBILE_MAX_WIDTH;
+				view.fit(boundingExtent(coordinates), {
+					padding: isMobile ? TRIP_FIT_PADDING_MOBILE : TRIP_FIT_PADDING_DESKTOP,
+					maxZoom: FIT_MAX_ZOOM,
+					duration: FIT_DURATION_MS,
+				});
+			},
+			setRouteFrame({ segment, phase, t }: RouteFrame): void {
+				const stops = routeStopsRef.current;
+				if (stops.length === 0) {
+					return;
+				}
+				const last = stops.length - 1;
+				const index = Math.min(segment, last);
+				const from = stops[index];
+				const to = stops[Math.min(index + 1, last)];
+				const reducedMotion = window.matchMedia(REDUCED_MOTION).matches;
+				// Con movimiento reducido no hay recorridos: el punto y la cámara saltan
+				const ease = (value: number): number => (reducedMotion ? 1 : easeInOutCubic(value));
+				const showsSegment = (phase === "frame" || phase === "travel") && index < last;
+				const along = phase !== "travel" ? 0 : reducedMotion ? Math.floor(t) : smoothstep(t);
+				const head = [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
+
+				// Geometrías nuevas en cada fotograma: son pocas paradas (400 como mucho) y así
+				// no hay que llevar la cuenta de qué ha cambiado
+				const features = [];
+				if (showsSegment) {
+					// Lo que falta del tramo, punteado; aparece mientras la cámara se aleja
+					const remaining = new Feature(new LineString([head, to]));
+					remaining.setStyle(routePreviewStyle(phase === "frame" ? ease(t) : 1));
+					features.push(remaining);
+				}
+				const line = new Feature(new LineString([...stops.slice(0, index + 1), head]));
+				line.setStyle(ROUTE_LINE_STYLE);
+				const reached = new Feature(new MultiPoint(stops.slice(0, index + 1)));
+				reached.setStyle(ROUTE_STOP_STYLE);
+				features.push(line, reached);
+				routeSource.clear(true);
+				routeSource.addFeatures(features);
+				routeHeadSource.clear(true);
+				routeHeadSource.addFeature(new Feature(new Point(head)));
+				if (showsSegment) {
+					const destination = new Feature(new Point(to));
+					// Late cada ~1,4 s (con movimiento reducido, quieto)
+					const radius = reducedMotion ? 16 : 16 + 3 * Math.sin(performance.now() / 220);
+					destination.setStyle(routeDestinationStyle(routeNamesRef.current[index + 1], radius));
+					routeHeadSource.addFeature(destination);
+				}
+
+				const map = mapRef.current;
+				const view = map?.getView();
+				const size = map?.getSize();
+				if (!view || !size) {
+					return;
+				}
+				const isMobile = size[0] <= MOBILE_MAX_WIDTH;
+				const padding = isMobile ? ROUTE_PADDING_MOBILE : ROUTE_PADDING_DESKTOP;
+				if (phase !== "end") {
+					routeOverviewRef.current = false;
+				}
+				switch (phase) {
+					case "overview":
+						// La ruta entera, como la dejó showRoute (o el final, al repetir)
+						routeIntroFromRef.current = null;
+						return;
+					case "intro": {
+						// De la vista general a la primera parada, desde donde esté el mapa
+						routeIntroFromRef.current ??= currentCamera(view);
+						const start = routeIntroFromRef.current ?? closeupCamera(view, from, padding);
+						applyCamera(view, mixCameras(start, closeupCamera(view, from, padding), ease(t)));
+						return;
+					}
+					case "hold":
+						applyCamera(view, closeupCamera(view, from, padding));
+						return;
+					case "frame":
+						applyCamera(
+							view,
+							mixCameras(
+								closeupCamera(view, from, padding),
+								segmentCamera(view, size, from, to, padding),
+								ease(t),
+							),
+						);
+						return;
+					case "travel": {
+						// El punto avanza con el tramo entero a la vista; al acercarse al destino, la
+						// cámara baja hacia él y aterriza a la vez que el punto
+						const overview = segmentCamera(view, size, from, to, padding);
+						const landing =
+							reducedMotion || t < LANDING_START
+								? 0
+								: easeInOutCubic((t - LANDING_START) / (1 - LANDING_START));
+						applyCamera(view, mixCameras(overview, closeupCamera(view, to, padding), landing));
+						return;
+					}
+					case "end":
+						// En la última parada y, al terminar, la ruta entera
+						if (t < 1) {
+							applyCamera(view, closeupCamera(view, from, padding));
+						} else if (!routeOverviewRef.current) {
+							routeOverviewRef.current = true;
+							view.fit(boundingExtent(stops), {
+								padding: isMobile ? TRIP_FIT_PADDING_MOBILE : TRIP_FIT_PADDING_DESKTOP,
+								maxZoom: FIT_MAX_ZOOM,
+								duration: reducedMotion ? 0 : ROUTE_OVERVIEW_DURATION_MS,
+							});
+						}
+						return;
+				}
+			},
+			clearRoute(): void {
+				routeStopsRef.current = [];
+				routeNamesRef.current = [];
+				routeSource.clear();
+				routeHeadSource.clear();
+			},
 			showUserLocation(location: UserLocation): void {
 				const view = mapRef.current?.getView();
 				if (!view) {
@@ -378,10 +570,10 @@ function MapView({
 				});
 			},
 		}),
-		[],
+		[routeSource, routeHeadSource],
 	);
 
-	return <div ref={mapElementRef} className="map" />;
+	return <div ref={mapElementRef} className="map" data-map-style={mapStyle} />;
 }
 
 export default MapView;

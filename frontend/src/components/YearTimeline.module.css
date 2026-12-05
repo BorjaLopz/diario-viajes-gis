@@ -34,8 +34,8 @@
 	height: 2.5rem;
 	border: none;
 	border-radius: var(--radius-md);
-	background: var(--ink);
-	color: var(--mount-raised);
+	background: var(--solid);
+	color: var(--on-solid);
 	cursor: pointer;
 	transition: transform 100ms var(--ease-out);
 }
@@ -101,6 +101,43 @@
 	border-color: var(--yellow);
 	background: rgb(242 183 5 / 18%);
 	color: var(--ink);
+}
+
+/* Ver la ruta del año elegido: acción principal, en amarillo */
+.route {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 0.375rem;
+	height: 2.5rem;
+	padding: 0 0.875rem 0 0.75rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--yellow);
+	color: var(--on-yellow);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 700;
+	cursor: pointer;
+	animation: appear 200ms var(--ease-out);
+	transition: transform 100ms var(--ease-out);
+}
+
+.route:active {
+	transform: scale(0.96);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+		transform: scale(0.9);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.route {
+		animation: none;
+	}
 }
 
 /* En el móvil, de lado a lado como el dock */

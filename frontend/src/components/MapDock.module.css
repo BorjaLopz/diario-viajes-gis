@@ -16,10 +16,10 @@
 	height: var(--dock-height);
 	padding: 0 0.5rem;
 	border-radius: var(--radius-lg);
-	background: var(--ink);
+	background: var(--solid);
 	box-shadow: var(--shadow-float);
 	margin-inline: auto;
-	color: var(--mount-raised);
+	color: var(--on-solid);
 	transition:
 		opacity 150ms var(--ease-out),
 		visibility 150ms;
@@ -89,7 +89,7 @@
 	border: none;
 	border-radius: 50%;
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 	cursor: pointer;
 	transition:
 		transform 160ms var(--ease-out),

@@ -67,7 +67,7 @@
 	padding: 0.0625rem 0.375rem;
 	border-radius: 0.1875rem;
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 	font-size: 0.6875rem;
 	font-stretch: var(--stretch-stamp);
 	font-weight: 700;
@@ -153,7 +153,8 @@
 	border-radius: 50%;
 	background: rgb(255 255 255 / 92%);
 	box-shadow: 0 1px 3px rgb(22 22 26 / 25%);
-	color: var(--ink);
+	/* Botón blanco sobre la foto en los dos temas: tinta fija */
+	color: var(--black);
 	cursor: pointer;
 	transition:
 		background-color 150ms var(--ease-out),
@@ -169,6 +170,7 @@
 
 .coverButton:hover {
 	background: var(--yellow);
+	color: var(--on-yellow);
 }
 
 .coverButton:active {

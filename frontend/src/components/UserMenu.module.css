@@ -10,8 +10,8 @@
 	height: 2.5rem;
 	border: none;
 	border-radius: 50%;
-	background: var(--ink);
-	color: var(--mount-raised);
+	background: var(--solid);
+	color: var(--on-solid);
 	font: inherit;
 	font-size: var(--text-md);
 	font-weight: 700;
@@ -25,7 +25,7 @@
 
 .avatar[aria-expanded="true"] {
 	background: var(--yellow);
-	color: var(--ink);
+	color: var(--on-yellow);
 }
 
 .backdrop {

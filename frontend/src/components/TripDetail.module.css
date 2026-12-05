@@ -134,6 +134,7 @@
 	padding: 0 0.375rem;
 	border-radius: var(--radius-pill);
 	background: var(--yellow);
+	color: var(--on-yellow);
 	font-size: var(--text-xs);
 	font-stretch: var(--stretch-stamp);
 	font-variant-numeric: tabular-nums;

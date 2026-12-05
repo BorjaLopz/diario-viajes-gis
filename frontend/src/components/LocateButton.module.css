@@ -72,3 +72,14 @@
 		bottom: calc(var(--timeline-bottom) + var(--timeline-height) + 0.5rem);
 	}
 }
+
+/* Botón del estilo del mapa: el mismo, una plaza más arriba */
+.secondButton {
+	bottom: calc(var(--timeline-bottom) + 3.5rem);
+}
+
+@media (max-width: 640px) {
+	.secondButton[data-raised="true"] {
+		bottom: calc(var(--timeline-bottom) + var(--timeline-height) + 4rem);
+	}
+}

@@ -5,6 +5,7 @@ import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useLogout } from "../hooks/useLogout";
 import { useRegisterPasskey } from "../hooks/usePasskeys";
+import { useTheme } from "../hooks/useTheme";
 import styles from "./UserMenu.module.css";
 
 interface UserMenuProps {
@@ -20,6 +21,7 @@ function UserMenu({ onImport, onEditTrips }: UserMenuProps): JSX.Element {
 	const { data: user } = useCurrentUser();
 	const logoutMutation = useLogout();
 	const passkeyMutation = useRegisterPasskey();
+	const [theme, setTheme] = useTheme();
 	const initial = user?.username.charAt(0).toUpperCase() ?? "";
 
 	// Escape cierra y devuelve el foco al botón. Pulsar fuera lo resuelve el fondo (abajo)
@@ -57,6 +59,14 @@ function UserMenu({ onImport, onEditTrips }: UserMenuProps): JSX.Element {
 					</button>
 					<button type="button" className={styles.item} onClick={() => runAndClose(onEditTrips)}>
 						Editar viajes
+					</button>
+					{/* El menú se queda abierto: el cambio se ve al momento */}
+					<button
+						type="button"
+						className={styles.item}
+						onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+					>
+						{theme === "dark" ? "Tema claro" : "Tema oscuro"}
 					</button>
 					{/* El menú se queda abierto: el resultado se ve aquí mismo */}
 					{isPasskeySupported() && (

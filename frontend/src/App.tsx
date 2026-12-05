@@ -3,6 +3,8 @@ import type { JSX } from "react";
 import ImportPanel from "./components/ImportPanel";
 import LocateButton from "./components/LocateButton";
 import LocationCard from "./components/LocationCard";
+import MapStyleButton from "./components/MapStyleButton";
+import RoutePlayer from "./components/RoutePlayer";
 import MapDock from "./components/MapDock";
 import MapHeader from "./components/MapHeader";
 import MapHint from "./components/MapHint";
@@ -14,12 +16,15 @@ import TripsPanel from "./components/TripsPanel";
 import Wrapped from "./components/Wrapped";
 import YearTimeline from "./components/YearTimeline";
 import { useGeolocation } from "./hooks/useGeolocation";
+import { useMapStyle } from "./hooks/useMapStyle";
 import { useYearTimeline } from "./hooks/useYearTimeline";
 import { findNearbyPlace } from "./utils/nearbyPlace";
 import type { MapFilter } from "./map/placeFilter";
 import { usePlaces } from "./hooks/usePlaces";
 import { useTrips } from "./hooks/useTrips";
 import type { Place } from "./types/place";
+import type { RoutePoint } from "./types/stats";
+import type { RouteFrame } from "./map/routeTimeline";
 import type { Trip } from "./types/trip";
 import type { NewVisitDefaults } from "./types/visit";
 import { todayIsoDate } from "./utils/visitDateInput";
@@ -57,6 +62,9 @@ function App(): JSX.Element {
 	// mapa o se cancela. newVisit: el lugar es para una visita de un viaje
 	const [placePick, setPlacePick] = useState<{ newVisit?: NewVisitDefaults } | null>(null);
 	const geolocation = useGeolocation();
+	const [mapStyle, setMapStyle] = useMapStyle();
+	// Año cuya ruta se está recorriendo en el mapa (null = ninguna)
+	const [routeYear, setRouteYear] = useState<number | null>(null);
 	const userLocation = geolocation.state.status === "located" ? geolocation.state.location : null;
 	const nearbyPlace = useMemo(
 		() => (userLocation ? findNearbyPlace(places, userLocation) : null),
@@ -151,6 +159,19 @@ function App(): JSX.Element {
 		}
 	}
 
+	// El mapa es externo a React: la ruta se le da y se le avanza por ref
+	const showRouteOnMap = useCallback((route: RoutePoint[]) => {
+		mapViewRef.current?.showRoute(route);
+	}, []);
+	const setRouteFrame = useCallback((frame: RouteFrame) => {
+		mapViewRef.current?.setRouteFrame(frame);
+	}, []);
+
+	function closeRoute(): void {
+		setRouteYear(null);
+		mapViewRef.current?.clearRoute();
+	}
+
 	// Filtra por el año y encuadra sus lugares (null = volver a ver todos)
 	function selectYear(year: number | null): void {
 		timeline.select(year);
@@ -196,7 +217,18 @@ function App(): JSX.Element {
 				<YearTimeline
 					years={years}
 					timeline={{ ...timeline, select: selectYear, play: playTimeline }}
+					hidden={bottomBusy || routeYear !== null}
+					onShowRoute={setRouteYear}
+				/>
+			)}
+			{routeYear !== null && (
+				<RoutePlayer
+					key={routeYear}
+					year={routeYear}
 					hidden={bottomBusy}
+					onRouteLoaded={showRouteOnMap}
+					onFrame={setRouteFrame}
+					onClose={closeRoute}
 				/>
 			)}
 			<LocateButton
@@ -204,6 +236,12 @@ function App(): JSX.Element {
 				raised={years.length > 0}
 				locating={locationState.status === "locating"}
 				onClick={geolocation.locate}
+			/>
+			<MapStyleButton
+				mapStyle={mapStyle}
+				hidden={bottomBusy}
+				raised={years.length > 0}
+				onChange={setMapStyle}
 			/>
 			<MapDock
 				hidden={panel.mode !== "closed"}
@@ -255,6 +293,7 @@ function App(): JSX.Element {
 				selectedPlaceId={selectedPlaceId}
 				draftLocation={panel.mode === "create" ? panel : null}
 				userLocation={userLocation}
+				mapStyle={mapStyle}
 				onPinClick={openPlace}
 				onMapClick={handleMapClick}
 				ref={mapViewRef}
