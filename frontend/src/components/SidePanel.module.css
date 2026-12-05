@@ -31,7 +31,16 @@
 	}
 }
 
-/* Móvil: hoja inferior sobre el mapa, que sigue visible arriba */
+/* El tirador solo existe en el móvil */
+.handle {
+	display: none;
+}
+
+/*
+ * Móvil: hoja inferior sobre el mapa con tres alturas (data-snap). Las alturas media y completa
+ * deben coincidir con HALF_RATIO y FULL_GAP_PX de useBottomSheet. Se anima la altura y no un
+ * transform: así el contenido que hace scroll siempre cabe en la parte visible.
+ */
 @media (max-width: 640px) {
 	.panel {
 		top: auto;
@@ -39,10 +48,61 @@
 		bottom: 0;
 		left: 0;
 		width: auto;
-		max-height: 62dvh;
+		height: 62dvh;
 		border-width: 1px 0 0;
 		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 		animation-name: slideUp;
+		transition: height 320ms var(--ease-out);
+	}
+
+	.panel[data-snap="peek"] {
+		height: calc(var(--sheet-peek) + 1px + env(safe-area-inset-bottom));
+	}
+
+	/* Completa: por encima de la cabecera del mapa, que si no taparía el tirador */
+	.panel[data-snap="full"] {
+		z-index: 3;
+		height: calc(100dvh - 48px);
+	}
+
+	/* Mientras se arrastra, la altura sigue al dedo sin retraso (y por encima de la cabecera) */
+	.panel[data-dragging="true"] {
+		z-index: 3;
+		transition: none;
+	}
+
+	.grip {
+		flex-shrink: 0;
+		touch-action: none;
+		user-select: none;
+		cursor: grab;
+	}
+
+	.handle {
+		display: grid;
+		place-items: center;
+		width: 100%;
+		height: 1.5rem;
+		padding: 0;
+		border: none;
+		background: none;
+		cursor: inherit;
+	}
+
+	.handle::before {
+		content: "";
+		width: 2.5rem;
+		height: 0.3125rem;
+		border-radius: var(--radius-pill);
+		background: var(--line-strong);
+	}
+
+	.handle:focus-visible {
+		outline-offset: -4px;
+	}
+
+	.header {
+		padding-top: 0.25rem;
 	}
 
 	.body {
@@ -60,6 +120,7 @@
 @media (prefers-reduced-motion: reduce) {
 	.panel {
 		animation: none;
+		transition: none;
 	}
 }
 
