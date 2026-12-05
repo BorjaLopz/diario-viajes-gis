@@ -4,16 +4,11 @@ import { getFieldErrors } from "../api/client";
 import { useSaveVisit } from "../hooks/useSaveVisit";
 import { useTrips } from "../hooks/useTrips";
 import type { Trip } from "../types/trip";
-import type { DatePrecision, VisitRequest, Visit } from "../types/visit";
+import type { DatePrecision, NewVisitDefaults, VisitRequest, Visit } from "../types/visit";
 import { formatDateRange } from "../utils/formatDateRange";
 
 import styles from "../styles/form.module.css";
-import {
-	inputToIsoDate,
-	isoDateToInput,
-	MIN_VISIT_DATE,
-	todayIsoDate,
-} from "../utils/visitDateInput";
+import { inputToIsoDate, isoDateToInput, MIN_VISIT_DATE } from "../utils/visitDateInput";
 
 const PRECISIONS: DatePrecision[] = ["DAY", "MONTH", "YEAR"];
 
@@ -42,15 +37,22 @@ interface VisitFormProps {
 	// Recibe la visita guardada: tras un alta, la ficha la abre para añadir fotos sin más pasos
 	onSaved: (visit: Visit) => void;
 	onCancel: () => void;
-	// Alta "en el sitio" (desde Ubicarme): la fecha viene rellena con hoy
-	startWithToday?: boolean;
+	// Alta con fecha (y quizá viaje) ya rellenos: desde "Ubicarme" (hoy) o desde la ficha de un viaje
+	defaults?: NewVisitDefaults;
 }
 
-function initialDateValue(visit: Visit | null, startWithToday: boolean): string {
+function initialDateValue(visit: Visit | null, defaults: NewVisitDefaults | undefined): string {
 	if (visit) {
 		return isoDateToInput(visit.visitDate, visit.datePrecision);
 	}
-	return startWithToday ? isoDateToInput(todayIsoDate(), "DAY") : "";
+	return defaults ? isoDateToInput(defaults.date, "DAY") : "";
+}
+
+function initialTripId(visit: Visit | null, defaults: NewVisitDefaults | undefined): string | null {
+	if (visit) {
+		return String(visit.tripId ?? NO_TRIP);
+	}
+	return defaults?.tripId != null ? String(defaults.tripId) : null;
 }
 
 // Viaje cuyas fechas incluyen el día de la visita (solo con día exacto: un mes puede tocar varios)
@@ -58,21 +60,15 @@ function findTripForDate(trips: Trip[], isoDate: string): Trip | null {
 	return trips.find((trip) => trip.startDate <= isoDate && isoDate <= trip.endDate) ?? null;
 }
 
-function VisitForm({
-	placeId,
-	onSaved,
-	onCancel,
-	visit,
-	startWithToday = false,
-}: VisitFormProps): JSX.Element {
+function VisitForm({ placeId, onSaved, onCancel, visit, defaults }: VisitFormProps): JSX.Element {
 	const [precision, setPrecision] = useState<DatePrecision>(visit?.datePrecision ?? "DAY");
-	const [dateValue, setDateValue] = useState(() => initialDateValue(visit, startWithToday));
+	const [dateValue, setDateValue] = useState(() => initialDateValue(visit, defaults));
 	const [endDateValue, setEndDateValue] = useState(visit?.endDate ?? "");
 	const [rating, setRating] = useState(visit?.rating?.toString() ?? "");
 	const [notes, setNotes] = useState(visit?.notes ?? "");
 	// null = el usuario no ha tocado el viaje: se sugiere el que encaja con la fecha (solo en el alta)
 	const [chosenTripId, setChosenTripId] = useState<string | null>(() =>
-		visit ? String(visit.tripId ?? NO_TRIP) : null,
+		initialTripId(visit, defaults),
 	);
 	const { data: trips = NO_TRIPS } = useTrips();
 	const saveVisitMutation = useSaveVisit(placeId, visit?.id ?? null);

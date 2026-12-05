@@ -12,7 +12,7 @@ import buttons from "../styles/buttons.module.css";
 import { ApiError } from "../api/client";
 import { useDeletePlace } from "../hooks/useDeletePlace";
 import { usePlaceVisits } from "../hooks/usePlaceVisits";
-import type { Visit } from "../types/visit";
+import type { NewVisitDefaults, Visit } from "../types/visit";
 
 const NO_VISITS: Visit[] = [];
 
@@ -40,8 +40,19 @@ interface PlacePanelProps {
 	onClose: () => void;
 	onEdit: () => void;
 	onDeleted: () => void;
-	// Abrir directamente el alta de visita (p. ej. desde "Ubicarme", junto a un lugar ya guardado)
-	startWithNewVisit?: boolean;
+	// Abrir directamente el alta de visita con estos valores (desde "Ubicarme" o desde un viaje)
+	newVisit?: NewVisitDefaults;
+	// Abrir directamente una visita (desde la ficha de un viaje)
+	initialVisitId?: number;
+}
+
+function initialVisitView(newVisit?: NewVisitDefaults, initialVisitId?: number): VisitView {
+	if (newVisit) {
+		return { kind: "add" };
+	}
+	return initialVisitId !== undefined
+		? { kind: "visit", visitId: initialVisitId }
+		: { kind: "grid" };
 }
 
 function PlacePanel({
@@ -49,10 +60,11 @@ function PlacePanel({
 	onClose,
 	onEdit,
 	onDeleted,
-	startWithNewVisit = false,
+	newVisit,
+	initialVisitId,
 }: PlacePanelProps): JSX.Element {
-	const [visitView, setVisitView] = useState<VisitView>(
-		startWithNewVisit ? { kind: "add" } : { kind: "grid" },
+	const [visitView, setVisitView] = useState<VisitView>(() =>
+		initialVisitView(newVisit, initialVisitId),
 	);
 	const { data: visits = NO_VISITS, isPending, isError, error } = usePlaceVisits(place.id);
 	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -163,7 +175,7 @@ function PlacePanel({
 					onSaved={(saved) => setVisitView({ kind: "visit", visitId: saved.id })}
 					onCancel={showGrid}
 					visit={null}
-					startWithToday={startWithNewVisit}
+					defaults={newVisit}
 				/>
 			) : isPending ? (
 				<p className={styles.message}>Cargando visitas…</p>

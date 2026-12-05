@@ -18,6 +18,14 @@ export interface Visit {
 	createdAt: string;
 }
 
+// Valores con los que se abre el alta de una visita (desde "Ubicarme" o desde un viaje)
+export interface NewVisitDefaults {
+	// Fecha ISO del día; se abre con precisión de día exacto
+	date: string;
+	// Viaje ya elegido; null = se sugiere el que encaje con la fecha
+	tripId: number | null;
+}
+
 export interface VisitRequest {
 	visitDate: string;
 	endDate: string | null;

@@ -1,0 +1,100 @@
+.back {
+	align-self: flex-start;
+	margin-top: 0.5rem;
+}
+
+/* Opción principal: amarilla, como el "+" del dock */
+.onMap {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.125rem;
+	box-sizing: border-box;
+	width: 100%;
+	margin-top: 0.75rem;
+	padding: 0.75rem 1rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--yellow);
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.onMap:hover {
+	background: #e0a800;
+}
+
+.onMap:active {
+	transform: scale(0.98);
+}
+
+.onMapTitle {
+	font-weight: 700;
+}
+
+.onMapHint {
+	font-size: var(--text-sm);
+}
+
+.search {
+	margin-top: 1.25rem;
+}
+
+.empty {
+	margin: 0;
+	padding: 1rem 0;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}
+
+.list {
+	margin: 0.5rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list li + li {
+	border-top: 1px solid var(--line);
+}
+
+.place {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: 100%;
+	min-height: 3rem;
+	padding: 0.5rem 0.5rem;
+	border: none;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.place:hover {
+	background: var(--hover);
+}
+
+.name {
+	font-weight: 600;
+}
+
+.city {
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.onMap,
+	.place {
+		transition: none;
+	}
+}

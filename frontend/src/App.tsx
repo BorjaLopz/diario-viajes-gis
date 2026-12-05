@@ -21,15 +21,18 @@ import { usePlaces } from "./hooks/usePlaces";
 import { useTrips } from "./hooks/useTrips";
 import type { Place } from "./types/place";
 import type { Trip } from "./types/trip";
+import type { NewVisitDefaults } from "./types/visit";
+import { todayIsoDate } from "./utils/visitDateInput";
 import type { MapViewHandle } from "./components/MapView";
 
 type PanelState =
 	| { mode: "closed" }
-	// startWithNewVisit: abrir la ficha directamente en el alta de visita (registro en el sitio)
-	| { mode: "view"; placeId: number; startWithNewVisit?: boolean }
+	// newVisit: abrir la ficha directamente en el alta de visita (desde "Ubicarme" o un viaje);
+	// visitId: abrir directamente esa visita (desde la ficha de un viaje)
+	| { mode: "view"; placeId: number; newVisit?: NewVisitDefaults; visitId?: number }
 	| { mode: "edit"; placeId: number }
-	// fromLocation: alta desde "Ubicarme"; al guardar, se sigue con la visita de hoy
-	| { mode: "create"; latitude: number; longitude: number; fromLocation?: boolean }
+	// newVisit: al guardar el lugar se sigue con el alta de su visita (desde "Ubicarme" o un viaje)
+	| { mode: "create"; latitude: number; longitude: number; newVisit?: NewVisitDefaults }
 	| { mode: "import" }
 	| { mode: "trips" };
 
@@ -50,8 +53,9 @@ function App(): JSX.Element {
 	const [filterTripId, setFilterTripId] = useState<number | null>(null);
 	const mapViewRef = useRef<MapViewHandle>(null);
 	const [summary, setSummary] = useState<SummaryState | null>(null);
-	// "+" → "Tocar en el mapa": se muestra el aviso hasta que se toca el mapa o se cancela
-	const [isPickingPlace, setIsPickingPlace] = useState(false);
+	// "Tocar en el mapa" (desde el "+" o desde un viaje): se muestra el aviso hasta que se toca el
+	// mapa o se cancela. newVisit: el lugar es para una visita de un viaje
+	const [placePick, setPlacePick] = useState<{ newVisit?: NewVisitDefaults } | null>(null);
 	const geolocation = useGeolocation();
 	const userLocation = geolocation.state.status === "located" ? geolocation.state.location : null;
 	const nearbyPlace = useMemo(
@@ -95,24 +99,27 @@ function App(): JSX.Element {
 		setPanel({ mode: "view", placeId });
 	}, []);
 
-	const handleMapClick = useCallback((latitude: number, longitude: number) => {
-		setIsPickingPlace(false);
-		setPanel((current) => {
-			// Con el alta abierta, un nuevo clic solo mueve las coordenadas
-			if (current.mode === "create") {
-				return { ...current, latitude, longitude };
-			}
-			if (current.mode === "closed") {
-				return { mode: "create", latitude, longitude };
-			}
-			// La importación no se cierra con un clic suelto: se perdería la revisión
-			if (current.mode === "import") {
-				return current;
-			}
-			// Con la ficha, la edición o los viajes abiertos, el clic en el mapa los cierra
-			return CLOSED_PANEL;
-		});
-	}, []);
+	const handleMapClick = useCallback(
+		(latitude: number, longitude: number) => {
+			setPlacePick(null);
+			setPanel((current) => {
+				// Con el alta abierta, un nuevo clic solo mueve las coordenadas
+				if (current.mode === "create") {
+					return { ...current, latitude, longitude };
+				}
+				if (current.mode === "closed") {
+					return { mode: "create", latitude, longitude, newVisit: placePick?.newVisit };
+				}
+				// La importación no se cierra con un clic suelto: se perdería la revisión
+				if (current.mode === "import") {
+					return current;
+				}
+				// Con la ficha, la edición o los viajes abiertos, el clic en el mapa los cierra
+				return CLOSED_PANEL;
+			});
+		},
+		[placePick],
+	);
 
 	const closePanel = (): void => setPanel(CLOSED_PANEL);
 
@@ -123,12 +130,17 @@ function App(): JSX.Element {
 		}
 		const { latitude, longitude } = userLocation;
 		geolocation.reset();
-		setPanel({ mode: "create", latitude, longitude, fromLocation: true });
+		setPanel({
+			mode: "create",
+			latitude,
+			longitude,
+			newVisit: { date: todayIsoDate(), tripId: null },
+		});
 	}
 
 	function addVisitAtLocation(placeId: number): void {
 		geolocation.reset();
-		setPanel({ mode: "view", placeId, startWithNewVisit: true });
+		setPanel({ mode: "view", placeId, newVisit: { date: todayIsoDate(), tripId: null } });
 	}
 
 	// Filtra por el viaje y encuadra sus lugares (null = volver a ver todos)
@@ -159,7 +171,7 @@ function App(): JSX.Element {
 	const showLocationCard =
 		panel.mode === "closed" &&
 		(locationState.status === "located" || locationState.status === "error");
-	const showPickHint = isPickingPlace && panel.mode === "closed";
+	const showPickHint = placePick !== null && panel.mode === "closed";
 	// La línea de tiempo cede su sitio a la tarjeta de ubicación y al aviso
 	const bottomBusy = panel.mode !== "closed" || showLocationCard || showPickHint;
 
@@ -197,12 +209,12 @@ function App(): JSX.Element {
 				hidden={panel.mode !== "closed"}
 				onTrips={() => setPanel({ mode: "trips" })}
 				onAddHere={() => {
-					setIsPickingPlace(false);
+					setPlacePick(null);
 					geolocation.locate();
 				}}
 				onAddOnMap={() => {
 					geolocation.reset();
-					setIsPickingPlace(true);
+					setPlacePick({});
 				}}
 				summaryDisabled={years.length === 0}
 				summaryYear={timeline.year}
@@ -210,8 +222,12 @@ function App(): JSX.Element {
 			/>
 			{showPickHint && (
 				<MapHint
-					text="Toca el mapa donde quieras el lugar"
-					onCancel={() => setIsPickingPlace(false)}
+					text={
+						placePick?.newVisit
+							? "Toca el mapa donde está el lugar"
+							: "Toca el mapa donde quieras el lugar"
+					}
+					onCancel={() => setPlacePick(null)}
 				/>
 			)}
 			{showLocationCard && locationState.status === "located" && (
@@ -248,7 +264,8 @@ function App(): JSX.Element {
 				<PlacePanel
 					key={selectedPlace.id}
 					place={selectedPlace}
-					startWithNewVisit={panel.startWithNewVisit}
+					newVisit={panel.newVisit}
+					initialVisitId={panel.visitId}
 					onClose={closePanel}
 					onEdit={() => setPanel({ mode: "edit", placeId: selectedPlace.id })}
 					onDeleted={closePanel}
@@ -272,9 +289,7 @@ function App(): JSX.Element {
 					latitude={panel.latitude}
 					longitude={panel.longitude}
 					onCancel={closePanel}
-					onSaved={(placeId) =>
-						setPanel({ mode: "view", placeId, startWithNewVisit: panel.fromLocation })
-					}
+					onSaved={(placeId) => setPanel({ mode: "view", placeId, newVisit: panel.newVisit })}
 				/>
 			)}
 
@@ -288,8 +303,16 @@ function App(): JSX.Element {
 			{panel.mode === "trips" && (
 				<TripsPanel
 					trips={trips}
+					places={places}
 					placeCountByTrip={placeCountByTrip}
 					onClose={closePanel}
+					onOpenVisit={(placeId, visitId) => setPanel({ mode: "view", placeId, visitId })}
+					onAddVisit={(placeId, newVisit) => setPanel({ mode: "view", placeId, newVisit })}
+					onAddVisitOnMap={(newVisit) => {
+						closePanel();
+						geolocation.reset();
+						setPlacePick({ newVisit });
+					}}
 					onShowTrip={(tripId) => {
 						closePanel();
 						selectTrip(tripId);

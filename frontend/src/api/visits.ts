@@ -5,6 +5,11 @@ export function fetchVisitsByPlace(placeId: number): Promise<Visit[]> {
 	return apiRequest<Visit[]>(`/api/places/${placeId}/visits`);
 }
 
+// Visitas de un viaje, en orden cronológico
+export function fetchVisitsByTrip(tripId: number): Promise<Visit[]> {
+	return apiRequest<Visit[]>(`/api/trips/${tripId}/visits`);
+}
+
 export function createVisit(placeId: number, request: VisitRequest): Promise<Visit> {
 	return apiRequest<Visit>(`/api/places/${placeId}/visits`, {
 		method: "POST",
