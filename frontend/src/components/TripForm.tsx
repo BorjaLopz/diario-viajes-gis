@@ -2,8 +2,8 @@ import { useState } from "react";
 import type { FormEvent, JSX } from "react";
 import { getFieldErrors } from "../api/client";
 import { useDeleteTrip } from "../hooks/useDeleteTrip";
-import { useUpdateTrip } from "../hooks/useUpdateTrip";
-import { MARKER_COLORS, MARKER_SHAPE_LABELS, MARKER_SHAPES } from "../map/markers";
+import { useSaveTrip } from "../hooks/useSaveTrip";
+import { MARKER_COLORS, MARKER_SHAPE_LABELS, MARKER_SHAPES, nthMarkerStyle } from "../map/markers";
 import type { MarkerShape, Trip } from "../types/trip";
 import MarkerIcon from "./MarkerIcon";
 import buttons from "../styles/buttons.module.css";
@@ -12,28 +12,42 @@ import styles from "./TripForm.module.css";
 
 interface TripFormValues {
 	name: string;
+	startDate: string;
+	endDate: string;
 	notes: string;
 	color: string;
 	markerShape: MarkerShape;
 }
 
 interface TripFormProps {
-	trip: Trip;
+	// null para crear un viaje nuevo
+	trip: Trip | null;
+	// Cuántos viajes hay: el nuevo estrena el siguiente estilo de chincheta, como en la importación
+	tripCount: number;
 	onDone: () => void;
 }
 
-// Edición de un viaje: nombre, notas y estilo de su chincheta (con vista previa)
-function TripForm({ trip, onDone }: TripFormProps): JSX.Element {
-	const [values, setValues] = useState<TripFormValues>(() => ({
-		name: trip.name,
-		notes: trip.notes ?? "",
-		color: trip.color,
-		markerShape: trip.markerShape,
-	}));
+function initialValues(trip: Trip | null, tripCount: number): TripFormValues {
+	if (trip) {
+		return {
+			name: trip.name,
+			startDate: trip.startDate,
+			endDate: trip.endDate,
+			notes: trip.notes ?? "",
+			color: trip.color,
+			markerShape: trip.markerShape,
+		};
+	}
+	return { name: "", startDate: "", endDate: "", notes: "", ...nthMarkerStyle(tripCount) };
+}
+
+// Alta y edición de un viaje: nombre, fechas, notas y estilo de su chincheta (con vista previa)
+function TripForm({ trip, tripCount, onDone }: TripFormProps): JSX.Element {
+	const [values, setValues] = useState<TripFormValues>(() => initialValues(trip, tripCount));
 	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-	const updateMutation = useUpdateTrip(trip.id);
+	const saveMutation = useSaveTrip(trip?.id ?? null);
 	const deleteMutation = useDeleteTrip();
-	const fieldErrors = getFieldErrors(updateMutation.error);
+	const fieldErrors = getFieldErrors(saveMutation.error);
 	const hasFieldErrors = Object.keys(fieldErrors).length > 0;
 
 	function updateField<K extends keyof TripFormValues>(field: K, value: TripFormValues[K]): void {
@@ -43,7 +57,7 @@ function TripForm({ trip, onDone }: TripFormProps): JSX.Element {
 	function handleSubmit(event: FormEvent<HTMLFormElement>): void {
 		event.preventDefault();
 		const notes = values.notes.trim();
-		updateMutation.mutate(
+		saveMutation.mutate(
 			{ ...values, name: values.name.trim(), notes: notes === "" ? null : notes },
 			{ onSuccess: onDone },
 		);
@@ -52,7 +66,9 @@ function TripForm({ trip, onDone }: TripFormProps): JSX.Element {
 	// Sin onSuccess: tras el refetch el viaje sale de la lista, TripsPanel vuelve solo a ella
 	// y este formulario se desmonta (los callbacks de mutate no llegarían a ejecutarse)
 	const handleDelete = (): void => {
-		deleteMutation.mutate(trip.id);
+		if (trip) {
+			deleteMutation.mutate(trip.id);
+		}
 	};
 
 	const isPaletteColor = (MARKER_COLORS as readonly string[]).includes(values.color);
@@ -74,6 +90,34 @@ function TripForm({ trip, onDone }: TripFormProps): JSX.Element {
 				/>
 				{fieldErrors.name && <span className={form.fieldError}>{fieldErrors.name}</span>}
 			</label>
+
+			<div className={form.row}>
+				<label className={form.field}>
+					Desde
+					<input
+						type="date"
+						required
+						value={values.startDate}
+						onChange={(event) => updateField("startDate", event.target.value)}
+						aria-invalid={Boolean(fieldErrors.startDate)}
+					/>
+					{fieldErrors.startDate && (
+						<span className={form.fieldError}>{fieldErrors.startDate}</span>
+					)}
+				</label>
+				<label className={form.field}>
+					Hasta
+					<input
+						type="date"
+						required
+						min={values.startDate || undefined}
+						value={values.endDate}
+						onChange={(event) => updateField("endDate", event.target.value)}
+						aria-invalid={Boolean(fieldErrors.endDate)}
+					/>
+					{fieldErrors.endDate && <span className={form.fieldError}>{fieldErrors.endDate}</span>}
+				</label>
+			</div>
 
 			<fieldset className={styles.group}>
 				<legend className={styles.legend}>Color</legend>
@@ -131,9 +175,9 @@ function TripForm({ trip, onDone }: TripFormProps): JSX.Element {
 				/>
 			</label>
 
-			{updateMutation.error && !hasFieldErrors && (
+			{saveMutation.error && !hasFieldErrors && (
 				<p className={form.error} role="alert">
-					{updateMutation.error.message}
+					{saveMutation.error.message}
 				</p>
 			)}
 
@@ -141,46 +185,48 @@ function TripForm({ trip, onDone }: TripFormProps): JSX.Element {
 				<button type="button" onClick={onDone}>
 					Cancelar
 				</button>
-				<button type="submit" disabled={updateMutation.isPending}>
-					{updateMutation.isPending ? "Guardando..." : "Guardar"}
+				<button type="submit" disabled={saveMutation.isPending}>
+					{saveMutation.isPending ? "Guardando..." : trip ? "Guardar" : "Crear viaje"}
 				</button>
 			</div>
 
-			<div className={styles.danger}>
-				{isConfirmingDelete ? (
-					<>
-						<span>¿Borrar el viaje? Sus visitas y lugares se conservan.</span>
+			{trip && (
+				<div className={styles.danger}>
+					{isConfirmingDelete ? (
+						<>
+							<span>¿Borrar el viaje? Sus visitas y lugares se conservan.</span>
+							<button
+								type="button"
+								className={buttons.danger}
+								onClick={handleDelete}
+								disabled={deleteMutation.isPending}
+							>
+								{deleteMutation.isPending ? "Borrando..." : "Sí, borrar"}
+							</button>
+							<button
+								type="button"
+								className={buttons.link}
+								onClick={() => setIsConfirmingDelete(false)}
+							>
+								No
+							</button>
+						</>
+					) : (
 						<button
 							type="button"
 							className={buttons.danger}
-							onClick={handleDelete}
-							disabled={deleteMutation.isPending}
+							onClick={() => setIsConfirmingDelete(true)}
 						>
-							{deleteMutation.isPending ? "Borrando..." : "Sí, borrar"}
+							Borrar viaje
 						</button>
-						<button
-							type="button"
-							className={buttons.link}
-							onClick={() => setIsConfirmingDelete(false)}
-						>
-							No
-						</button>
-					</>
-				) : (
-					<button
-						type="button"
-						className={buttons.danger}
-						onClick={() => setIsConfirmingDelete(true)}
-					>
-						Borrar viaje
-					</button>
-				)}
-				{deleteMutation.error && (
-					<p className={form.error} role="alert">
-						{deleteMutation.error.message}
-					</p>
-				)}
-			</div>
+					)}
+					{deleteMutation.error && (
+						<p className={form.error} role="alert">
+							{deleteMutation.error.message}
+						</p>
+					)}
+				</div>
+			)}
 		</form>
 	);
 }

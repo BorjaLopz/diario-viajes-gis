@@ -99,7 +99,7 @@ Para administrar la base de datos en desarrollo: pgAdmin en el PC de Borja, a tr
 
 ## Modelo de datos (v1, diseñado por Borja y validado con datos de prueba)
 
-Migraciones Flyway en `backend/src/main/resources/db/migration/`: `V1` place, `V2` visit, `V3` photo, `V4` trip (+ `visit.trip_id`), `V5` estilo de chincheta del viaje, `V6` home. `V1` incluye `CREATE EXTENSION IF NOT EXISTS postgis;` para que una BD vacía (p. ej. tests) funcione sin pasos manuales.
+Migraciones Flyway en `backend/src/main/resources/db/migration/`: `V1` place, `V2` visit, `V3` photo, `V4` trip (+ `visit.trip_id`), `V5` estilo de chincheta del viaje, `V6` home, `V7` fin de estancia (`visit.end_date`). `V1` incluye `CREATE EXTENSION IF NOT EXISTS postgis;` para que una BD vacía (p. ej. tests) funcione sin pasos manuales.
 
 ```
 place 1 ──< N visit 1 ──< N photo
@@ -122,6 +122,8 @@ home (una sola fila)
 - `place_id` obligatorio, `ON DELETE RESTRICT`, con índice.
 - Valoración (`rating` 1–5, opcional) y notas van en la visita, no en el lugar: cada visita puede ser muy distinta. Una nota media del lugar se calcularía, no se guarda.
 - **Fechas imprecisas:** fecha única `visit_date` (sin rango inicio/fin) + `date_precision` (`DAY` / `MONTH` / `YEAR`, `text` con `CHECK`, no `ENUM`). Convenio: si solo se conoce el mes se guarda el día 1; si solo el año, el 1 de enero. La restricción `visit_date_matches_precision` lo garantiza en la BD.
+- **Estancias (V7):** `end_date` opcional = último día de una estancia de varios días (null = un día). Solo con precisión `DAY` y `>= visit_date` (`visit_end_date_valid`). Las noches se calculan, no se guardan. Volver a un lugar dentro del mismo viaje es **otra visita**; el "×2" se calcula contando, no se guarda.
+- Si la visita tiene viaje, debe caber en sus fechas (`VisitPeriod`): con día exacto, entera dentro; con mes o año, basta con que se solapen. Al acortar un viaje, el backend rechaza las fechas que dejarían visitas fuera (400 en el campo).
 - Sin campo de nombre (el nombre lo tiene el lugar; se agrupa por viaje con `trip_id`).
 
 ### `photo`: archivos de cada visita
@@ -183,6 +185,7 @@ home (una sola fila)
   - `ResourceNotFoundException` → **404** (`PlaceNotFoundException`, `VisitNotFoundException`).
   - `ConflictException` → **409** (`PlaceHasVisitsException`: no se borra un lugar con visitas; se comprueba en el servicio con `existsByPlaceId` antes de llegar al `RESTRICT` de la BD).
   - `MethodArgumentNotValidException` → **400** con propiedad `errors` (`{ campo: mensaje }`, primer error por campo). El front la usa para marcar cada campo.
+  - `BadRequestException` → **400**; si lleva campo (`InvalidVisitException`, `InvalidTripException`), también `errors: { campo: mensaje }`, igual que Bean Validation.
   - `DataIntegrityViolationException` → **409** con mensaje genérico; el detalle va al log (`log.warn`), nunca al cliente.
   - `AuthenticationException` → **401** ("Usuario o contraseña incorrectos", sin decir cuál falla) y `TooManyLoginAttemptsException` → **429**.
 - Una excepción nueva solo necesita extender la base adecuada; no se toca el handler.
@@ -204,8 +207,9 @@ Todo `/api/**` exige sesión salvo `/api/auth/login` y `/api/auth/me` (ver "Aute
 | GET | `/api/photos/{id}/file`, `/preview` y `/thumbnail` | Original / vista previa de 2048 px (se genera si falta) / miniatura (si no hay, el original) |
 | PUT | `/api/photos/{id}/cover` | Marcar como portada de su visita |
 | DELETE | `/api/photos/{id}` | Borrar foto (fila y archivos) |
-| GET | `/api/trips` | Listar viajes |
-| PUT / DELETE | `/api/trips/{id}` | Editar viaje (nombre, color, forma...) / borrarlo (las visitas se quedan) |
+| GET / POST | `/api/trips` | Listar / crear viajes (las fechas pueden ser futuras) |
+| GET | `/api/trips/{tripId}/visits` | Visitas del viaje, en orden cronológico |
+| PUT / DELETE | `/api/trips/{id}` | Editar viaje (nombre, fechas, color, forma...) / borrarlo (las visitas se quedan) |
 | POST | `/api/imports/trips` | Importar viajes ya procesados (lugares + visitas + viajes en una transacción) |
 | GET / PUT | `/api/home` | Casa (204 si no hay) / guardarla |
 | GET | `/api/stats?year=2025` | Estadísticas del resumen; sin `year`, de todo el diario |
@@ -365,7 +369,7 @@ Navegador ──► <sitio>.netlify.app ──┬─ frontend (estático)
 - Fechas imprecisas: fecha única + precisión (`DAY` / `MONTH` / `YEAR`).
 - Wishlist y favoritos como booleanos en `place`.
 - Portada de visita con `is_cover` + índice único parcial; el cambio de portada lo gestiona el backend.
-- Backend: Java 21, Spring Boot 4.2, Maven. Migraciones con Flyway (esquema en V6).
+- Backend: Java 21, Spring Boot 4.2, Maven. Migraciones con Flyway (esquema en V7).
 - Configuración por perfiles (`dev` por defecto, `prod` para el NUC) y contraseña siempre por variable de entorno.
 - Backend organizado por funcionalidad; Lombok sí (sin `@Data` en entidades); servicios sin interfaz; DTOs como `record`; relaciones `LAZY`.
 - API con rutas mixtas (anidadas para crear/listar hijos, planas por id para el resto).

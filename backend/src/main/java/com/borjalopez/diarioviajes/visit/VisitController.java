@@ -36,6 +36,11 @@ public class VisitController {
 		return visitService.create(placeId, request);
 	}
 
+	@GetMapping("/trips/{tripId}/visits")
+	public List<VisitResponse> findByTrip(@PathVariable Long tripId) {
+		return visitService.findByTrip(tripId);
+	}
+
 	@GetMapping("/visits/{id}")
 	public VisitResponse findById(@PathVariable Long id) {
 		return visitService.findById(id);

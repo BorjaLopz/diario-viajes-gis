@@ -14,9 +14,11 @@ export interface Trip {
 	createdAt: string;
 }
 
-// Edición de un viaje (las fechas no se editan)
+// Alta y edición de un viaje
 export interface TripRequest {
 	name: string;
+	startDate: string;
+	endDate: string;
 	notes: string | null;
 	color: string;
 	markerShape: MarkerShape;

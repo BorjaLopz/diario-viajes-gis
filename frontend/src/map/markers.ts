@@ -36,6 +36,14 @@ export const MARKER_SHAPE_LABELS: Record<MarkerShape, string> = {
 };
 
 // Lugares sin viaje: la chincheta amarilla de siempre
+// Estilo n-ésimo: primero todos los colores con la primera forma, luego con la segunda...
+export function nthMarkerStyle(index: number): { color: string; markerShape: MarkerShape } {
+	return {
+		color: MARKER_COLORS[index % MARKER_COLORS.length],
+		markerShape: MARKER_SHAPES[Math.floor(index / MARKER_COLORS.length) % MARKER_SHAPES.length],
+	};
+}
+
 export const DEFAULT_MARKER = { color: "#f2b705", shape: "CIRCLE" } as const;
 
 export interface MarkerOptions {

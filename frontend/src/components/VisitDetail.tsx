@@ -3,7 +3,9 @@ import type { JSX } from "react";
 import type { Visit } from "../types/visit";
 import { useDeleteVisit } from "../hooks/useDeleteVisit";
 import { useTrips } from "../hooks/useTrips";
+import { formatDateRange } from "../utils/formatDateRange";
 import { formatVisitDate } from "../utils/formatVisitDate";
+import { formatNights, stayNights } from "../utils/stayNights";
 import VisitForm from "./VisitForm";
 import PhotoGallery from "./PhotoGallery";
 import buttons from "../styles/buttons.module.css";
@@ -12,6 +14,15 @@ import styles from "./VisitDetail.module.css";
 const MAX_RATING = 5;
 
 type DetailMode = "view" | "edit" | "confirmDelete";
+
+// Un día ("3 de agosto de 2024") o una estancia ("3–6 ago 2024 · 3 noches")
+function formatVisitDates(visit: Visit): string {
+	if (visit.endDate) {
+		const nights = stayNights(visit.visitDate, visit.endDate);
+		return `${formatDateRange(visit.visitDate, visit.endDate)} · ${formatNights(nights)}`;
+	}
+	return formatVisitDate(visit.visitDate, visit.datePrecision);
+}
 
 function formatRating(rating: number): string {
 	return "★".repeat(rating) + "☆".repeat(MAX_RATING - rating);
@@ -73,7 +84,7 @@ function VisitDetail({ visit, onBack }: VisitDetailProps): JSX.Element {
 			) : (
 				<>
 					<div className={styles.header}>
-						<h3 className={styles.date}>{formatVisitDate(visit.visitDate, visit.datePrecision)}</h3>
+						<h3 className={styles.date}>{formatVisitDates(visit)}</h3>
 						{visit.rating !== null && (
 							<span className={styles.rating} aria-label={`${visit.rating} de ${MAX_RATING}`}>
 								{formatRating(visit.rating)}

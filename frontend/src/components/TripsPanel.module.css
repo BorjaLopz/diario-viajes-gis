@@ -52,3 +52,32 @@
 	gap: 0 1rem;
 	margin-left: 0.625rem;
 }
+
+/* Mismo lenguaje que "Añadir visita": hueco discontinuo de una diapositiva por llenar */
+.newTrip {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 2.75rem;
+	margin-bottom: 0.75rem;
+	border: 1.5px dashed var(--line-strong);
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--ink-2);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		color 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
+}
+
+.newTrip:hover {
+	background: var(--hover);
+	color: var(--ink);
+}
+
+.newTrip:active {
+	transform: scale(0.98);
+}

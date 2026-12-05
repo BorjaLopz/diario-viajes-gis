@@ -48,6 +48,9 @@ public class Visit {
 
 	private LocalDate visitDate;
 
+	// Último día de una estancia de varios días; null = un solo día
+	private LocalDate endDate;
+
 	@Enumerated(EnumType.STRING)
 	private DatePrecision datePrecision;
 

@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import type { PlaceCandidate, TimelineImport, TripCandidate } from "../timeline/googleTimeline";
 import type { Coordinates } from "../types/geo";
 import type { Place } from "../types/place";
-import type { ImportedTripRequest, Trip, TripImportRequest } from "../types/trip";
+import type { Trip, TripImportRequest } from "../types/trip";
 import { distanceKm } from "../utils/distanceKm";
-import { MARKER_COLORS, MARKER_SHAPES } from "../map/markers";
+import { nthMarkerStyle } from "../map/markers";
 import { useSequentialReverseGeocode } from "./useSequentialReverseGeocode";
 
 // Un destino a menos de esta distancia de un lugar que ya tienes se suma a ese lugar
@@ -57,14 +57,6 @@ export interface TripImportDraft {
 	setCountry: (placeKey: string, countryCode: string) => void;
 	toggleCreateNew: (placeKey: string) => void;
 	buildRequest: () => TripImportRequest;
-}
-
-// Estilo n-ésimo: primero todos los colores con la primera forma, luego con la segunda...
-function nthMarkerStyle(index: number): Pick<ImportedTripRequest, "color" | "markerShape"> {
-	return {
-		color: MARKER_COLORS[index % MARKER_COLORS.length],
-		markerShape: MARKER_SHAPES[Math.floor(index / MARKER_COLORS.length) % MARKER_SHAPES.length],
-	};
 }
 
 function nearestPlace(point: Coordinates, places: Place[]): Place | null {

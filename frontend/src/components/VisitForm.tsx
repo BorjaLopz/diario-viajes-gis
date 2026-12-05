@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { FormEvent, JSX } from "react";
+import { getFieldErrors } from "../api/client";
 import { useSaveVisit } from "../hooks/useSaveVisit";
+import { useTrips } from "../hooks/useTrips";
+import type { Trip } from "../types/trip";
 import type { DatePrecision, VisitRequest, Visit } from "../types/visit";
+import { formatDateRange } from "../utils/formatDateRange";
 
 import styles from "../styles/form.module.css";
 import {
@@ -27,6 +31,11 @@ const DATE_INPUT_TYPES: Record<DatePrecision, string> = {
 
 const RATINGS = [1, 2, 3, 4, 5];
 
+const NO_TRIPS: Trip[] = [];
+
+// Valor del select de viaje para "ninguno"
+const NO_TRIP = "";
+
 interface VisitFormProps {
 	placeId: number;
 	visit: Visit | null;
@@ -44,6 +53,11 @@ function initialDateValue(visit: Visit | null, startWithToday: boolean): string 
 	return startWithToday ? isoDateToInput(todayIsoDate(), "DAY") : "";
 }
 
+// Viaje cuyas fechas incluyen el día de la visita (solo con día exacto: un mes puede tocar varios)
+function findTripForDate(trips: Trip[], isoDate: string): Trip | null {
+	return trips.find((trip) => trip.startDate <= isoDate && isoDate <= trip.endDate) ?? null;
+}
+
 function VisitForm({
 	placeId,
 	onSaved,
@@ -53,9 +67,22 @@ function VisitForm({
 }: VisitFormProps): JSX.Element {
 	const [precision, setPrecision] = useState<DatePrecision>(visit?.datePrecision ?? "DAY");
 	const [dateValue, setDateValue] = useState(() => initialDateValue(visit, startWithToday));
+	const [endDateValue, setEndDateValue] = useState(visit?.endDate ?? "");
 	const [rating, setRating] = useState(visit?.rating?.toString() ?? "");
 	const [notes, setNotes] = useState(visit?.notes ?? "");
+	// null = el usuario no ha tocado el viaje: se sugiere el que encaja con la fecha (solo en el alta)
+	const [chosenTripId, setChosenTripId] = useState<string | null>(() =>
+		visit ? String(visit.tripId ?? NO_TRIP) : null,
+	);
+	const { data: trips = NO_TRIPS } = useTrips();
 	const saveVisitMutation = useSaveVisit(placeId, visit?.id ?? null);
+	const fieldErrors = getFieldErrors(saveVisitMutation.error);
+	const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+
+	const isExactDate = precision === "DAY";
+	// Valor sugerido derivado, no sincronizado con un efecto: cambia con la fecha hasta que se elige uno
+	const suggestedTrip = isExactDate && dateValue !== "" ? findTripForDate(trips, dateValue) : null;
+	const tripValue = chosenTripId ?? String(suggestedTrip?.id ?? NO_TRIP);
 
 	function handlePrecisionChange(newPrecision: DatePrecision): void {
 		if (dateValue !== "") {
@@ -69,9 +96,12 @@ function VisitForm({
 		const trimmedNotes = notes.trim();
 		const request: VisitRequest = {
 			visitDate: inputToIsoDate(dateValue, precision),
+			// Con mes o año no hay estancia: el campo ni se muestra
+			endDate: isExactDate && endDateValue !== "" ? endDateValue : null,
 			datePrecision: precision,
 			rating: rating === "" ? null : Number(rating),
 			notes: trimmedNotes === "" ? null : trimmedNotes,
+			tripId: tripValue === NO_TRIP ? null : Number(tripValue),
 		};
 		saveVisitMutation.mutate(request, { onSuccess: onSaved });
 	}
@@ -92,18 +122,67 @@ function VisitForm({
 				</select>
 			</label>
 
-			<label className={styles.field}>
-				Fecha
-				<input
-					key={precision}
-					type={DATE_INPUT_TYPES[precision]}
-					required
-					min={isoDateToInput(MIN_VISIT_DATE, precision)}
-					max={isoDateToInput(todayIsoDate(), precision)}
-					value={dateValue}
-					onChange={(event) => setDateValue(event.target.value)}
-				/>
-			</label>
+			<div className={styles.row}>
+				<label className={styles.field}>
+					{isExactDate ? "Desde" : "Fecha"}
+					<input
+						key={precision}
+						type={DATE_INPUT_TYPES[precision]}
+						required
+						min={isoDateToInput(MIN_VISIT_DATE, precision)}
+						max={isoDateToInput(todayIsoDate(), precision)}
+						value={dateValue}
+						onChange={(event) => setDateValue(event.target.value)}
+						aria-invalid={Boolean(fieldErrors.visitDate)}
+					/>
+					{fieldErrors.visitDate && (
+						<span className={styles.fieldError}>{fieldErrors.visitDate}</span>
+					)}
+				</label>
+
+				{/* Estancia de varios días: sin ella, la visita es de un solo día */}
+				{isExactDate && (
+					<label className={styles.field}>
+						Hasta (opcional)
+						<input
+							type="date"
+							min={dateValue || undefined}
+							value={endDateValue}
+							onChange={(event) => setEndDateValue(event.target.value)}
+							aria-invalid={Boolean(fieldErrors.endDate)}
+						/>
+						{fieldErrors.endDate && (
+							<span className={styles.fieldError}>{fieldErrors.endDate}</span>
+						)}
+					</label>
+				)}
+			</div>
+
+			{trips.length > 0 && (
+				<label className={styles.field}>
+					Viaje
+					<select
+						value={tripValue}
+						onChange={(event) => setChosenTripId(event.target.value)}
+						aria-invalid={Boolean(fieldErrors.tripId)}
+					>
+						<option value={NO_TRIP}>Sin viaje</option>
+						{trips.map((trip) => (
+							<option key={trip.id} value={trip.id}>
+								{trip.name} · {formatDateRange(trip.startDate, trip.endDate)}
+							</option>
+						))}
+					</select>
+					{fieldErrors.tripId ? (
+						<span className={styles.fieldError}>{fieldErrors.tripId}</span>
+					) : (
+						chosenTripId === null &&
+						suggestedTrip && (
+							<span className={styles.fieldHint}>Sugerido: la fecha cae dentro de este viaje</span>
+						)
+					)}
+				</label>
+			)}
 
 			<label className={styles.field}>
 				Valoración
@@ -122,7 +201,9 @@ function VisitForm({
 				<textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
 			</label>
 
-			{saveVisitMutation.error && <p className={styles.error}>{saveVisitMutation.error.message}</p>}
+			{saveVisitMutation.error && !hasFieldErrors && (
+				<p className={styles.error}>{saveVisitMutation.error.message}</p>
+			)}
 
 			<div className={styles.actions}>
 				<button type="button" onClick={onCancel}>

@@ -31,8 +31,11 @@ public class GlobalExceptionHandler {
 	}
 
 	@ExceptionHandler(BadRequestException.class)
-	public ProblemDetail hadleBadRequest(BadRequestException ex) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+	public ProblemDetail handleBadRequest(BadRequestException ex) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+		// Mismo formato que los errores de Bean Validation: el front marca el campo
+		ex.getField().ifPresent(field -> problem.setProperty("errors", Map.of(field, ex.getMessage())));
+		return problem;
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

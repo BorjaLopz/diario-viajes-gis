@@ -5,6 +5,13 @@ export function fetchTrips(): Promise<Trip[]> {
 	return apiRequest<Trip[]>("/api/trips");
 }
 
+export function createTrip(request: TripRequest): Promise<Trip> {
+	return apiRequest<Trip>("/api/trips", {
+		method: "POST",
+		body: JSON.stringify(request),
+	});
+}
+
 export function updateTrip(id: number, request: TripRequest): Promise<Trip> {
 	return apiRequest<Trip>(`/api/trips/${id}`, {
 		method: "PUT",

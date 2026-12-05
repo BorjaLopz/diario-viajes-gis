@@ -4,6 +4,8 @@ export interface Visit {
 	id: number;
 	placeId: number;
 	visitDate: string;
+	// Último día de una estancia de varios días; null si fue un solo día
+	endDate: string | null;
 	datePrecision: DatePrecision;
 	rating: number | null;
 	notes: string | null;
@@ -16,7 +18,9 @@ export interface Visit {
 
 export interface VisitRequest {
 	visitDate: string;
+	endDate: string | null;
 	datePrecision: DatePrecision;
 	rating: number | null;
 	notes: string | null;
+	tripId: number | null;
 }

@@ -9,6 +9,8 @@ public record VisitResponse(
 		Long id,
 		Long placeId,
 		LocalDate visitDate,
+		// Último día de la estancia; null si fue un solo día
+		LocalDate endDate,
 		DatePrecision datePrecision,
 		Short rating,
 		String notes,

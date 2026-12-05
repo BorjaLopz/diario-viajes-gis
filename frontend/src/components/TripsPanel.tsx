@@ -15,16 +15,31 @@ interface TripsPanelProps {
 	onShowTrip: (tripId: number) => void;
 }
 
-// Lista de viajes para cambiar nombre, color y forma de la chincheta
+// Qué muestra el panel: la lista, el alta de un viaje o la edición de uno
+type TripsView = { kind: "list" } | { kind: "create" } | { kind: "edit"; tripId: number };
+
+const LIST_VIEW: TripsView = { kind: "list" };
+
+// Lista de viajes: crear uno nuevo, cambiar nombre, fechas, color y forma de la chincheta
 function TripsPanel({
 	trips,
 	placeCountByTrip,
 	onClose,
 	onShowTrip,
 }: TripsPanelProps): JSX.Element {
-	const [editingTripId, setEditingTripId] = useState<number | null>(null);
+	const [view, setView] = useState<TripsView>(LIST_VIEW);
+	const showList = (): void => setView(LIST_VIEW);
 	// Se deriva del id: si el viaje se borra, se vuelve solo a la lista
-	const editingTrip = trips.find((trip) => trip.id === editingTripId) ?? null;
+	const editingTrip =
+		view.kind === "edit" ? (trips.find((trip) => trip.id === view.tripId) ?? null) : null;
+
+	if (view.kind === "create") {
+		return (
+			<SidePanel title="Nuevo viaje" onClose={onClose}>
+				<TripForm trip={null} tripCount={trips.length} onDone={showList} />
+			</SidePanel>
+		);
+	}
 
 	if (editingTrip) {
 		return (
@@ -33,16 +48,24 @@ function TripsPanel({
 				subtitle={formatDateRange(editingTrip.startDate, editingTrip.endDate)}
 				onClose={onClose}
 			>
-				<TripForm key={editingTrip.id} trip={editingTrip} onDone={() => setEditingTripId(null)} />
+				<TripForm
+					key={editingTrip.id}
+					trip={editingTrip}
+					tripCount={trips.length}
+					onDone={showList}
+				/>
 			</SidePanel>
 		);
 	}
 
 	return (
 		<SidePanel title="Viajes" subtitle={`${trips.length} viajes`} onClose={onClose}>
+			<button type="button" className={styles.newTrip} onClick={() => setView({ kind: "create" })}>
+				+ Nuevo viaje
+			</button>
 			{trips.length === 0 ? (
 				<p className={styles.empty}>
-					Aún no hay viajes. Impórtalos desde la Cronología de Google Maps.
+					Aún no hay viajes. Crea uno o impórtalos desde la Cronología de Google Maps.
 				</p>
 			) : (
 				<ul className={styles.list}>
@@ -61,7 +84,7 @@ function TripsPanel({
 										<button
 											type="button"
 											className={buttons.link}
-											onClick={() => setEditingTripId(trip.id)}
+											onClick={() => setView({ kind: "edit", tripId: trip.id })}
 										>
 											Editar
 										</button>
