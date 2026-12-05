@@ -286,6 +286,7 @@ Pruebas manuales con **Postman**: primero `GET /api/auth/me` (cookie `XSRF-TOKEN
 
 ### Desarrollo
 - `npm run dev` en `frontend\` → `http://localhost:5173`. El **proxy de Vite** (`server.proxy`: `/api` → `http://localhost:8080`) evita CORS en desarrollo.
+- `npm run dev:remote`: el mismo front local, pero con el proxy apuntando al **backend del NUC** (datos y fotos reales, sin túnel ni backend local). Para cambios solo de frontend. La URL sale de `BACKEND_URL` en `frontend/.env.local` (ignorado por git). Con el backend local las fotos subidas desde Netlify no se ven, porque están en el disco del NUC.
 - `npm run check` = `typecheck` (`tsc -b`; Vite **no** comprueba tipos) + `lint` + `format:check`. Pasarlo antes de cada commit; `npm run format` arregla el formato.
 - Prettier: tabs, comillas dobles, punto y coma, `trailingComma: "all"`, `printWidth: 100`.
 - Finales de línea **LF** (`"files.eol": "\n"` en el `settings.json` de VS Code; `.vscode/` está en `.gitignore`, así que es configuración local).
