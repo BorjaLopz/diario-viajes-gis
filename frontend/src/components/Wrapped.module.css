@@ -4,6 +4,8 @@
  * imagen proyectada dentro, en los colores Kodachrome del resto de la app.
  */
 .dialog {
+	/* Tiempo de cada diapositiva antes de pasar sola a la siguiente */
+	--slide-duration: 6s;
 	--cream: #f7f6f2;
 	--frame: #ebe8de;
 	--frame-ink: #8a877d;
@@ -60,6 +62,8 @@
 }
 
 .progress li {
+	position: relative;
+	overflow: hidden;
 	flex: 1;
 	height: 3px;
 	border-radius: 2px;
@@ -71,8 +75,25 @@
 	background: rgb(255 255 255 / 70%);
 }
 
-.progress li[data-state="current"] {
+/* Temporizador: se llena de izquierda a derecha y al acabar se pasa de diapositiva */
+.fill {
+	position: absolute;
+	inset: 0;
 	background: var(--yellow);
+	transform-origin: left;
+	animation: fillUp var(--slide-duration) linear forwards;
+}
+
+@keyframes fillUp {
+	from {
+		transform: scaleX(0);
+	}
+}
+
+/* Pausa: mantener pulsado, o escribiendo en la diapositiva (buscar la casa) */
+.dialog[data-paused="true"] .fill,
+.dialog:has(.window:focus-within) .fill {
+	animation-play-state: paused;
 }
 
 .close,
@@ -186,6 +207,10 @@
 
 /* La imagen proyectada: cada diapositiva con su color */
 .window {
+	/* Deslizar en horizontal es nuestro (cambiar de diapositiva); en vertical, del navegador.
+	   Sin menú de mantener pulsado en iOS: mantener es pausar */
+	touch-action: pan-y;
+	-webkit-touch-callout: none;
 	--tone-bg: #16161a;
 	--tone-ink: var(--cream);
 	--tone-accent: var(--yellow);
@@ -567,12 +592,81 @@
 	}
 }
 
+/* Ruta: la línea se dibuja sola (pathLength=1: el trazo entero mide 1) y las paradas
+   aparecen cuando la línea ya ha pasado */
+.route {
+	width: 100%;
+	max-height: 60%;
+	overflow: visible;
+}
+
+.routeLine {
+	fill: none;
+	stroke: var(--yellow);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	animation: drawRoute 3.2s var(--ease-out) 300ms forwards;
+}
+
+@keyframes drawRoute {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+.routeStop {
+	fill: var(--cream);
+	opacity: 0;
+	animation: stopIn 400ms var(--ease-out) 2.6s forwards;
+}
+
+.routeStart,
+.routeEnd {
+	stroke-width: 1.5;
+}
+
+/* Salida: anillo amarillo; llegada: punto amarillo lleno */
+.routeStart {
+	fill: var(--tone-bg);
+	stroke: var(--yellow);
+}
+
+.routeEnd {
+	fill: var(--yellow);
+	stroke: var(--tone-bg);
+	opacity: 0;
+	animation: stopIn 400ms var(--ease-out) 3.3s forwards;
+}
+
+@keyframes stopIn {
+	to {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.routeLine {
+		stroke-dashoffset: 0;
+		animation: none;
+	}
+
+	.routeStop,
+	.routeEnd {
+		opacity: 1;
+		animation: none;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.dialog[open],
 	.mount,
 	.window,
 	.content > *,
-	.gallery li {
+	.gallery li,
+	.fill {
 		animation: none;
 	}
 }

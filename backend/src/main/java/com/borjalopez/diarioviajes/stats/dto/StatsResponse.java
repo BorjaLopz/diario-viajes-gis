@@ -31,7 +31,9 @@ public record StatsResponse(
 		PeriodCount busiestMonth,
 		PeriodCount busiestYear,
 		RatedVisit topRated,
-		List<String> photoUrls) {
+		List<String> photoUrls,
+		// Paradas en orden cronológico para dibujar la ruta (sin repetir la misma seguida)
+		List<RoutePoint> route) {
 
 	public record CountryCount(String countryCode, long placeCount) {
 	}
@@ -48,5 +50,8 @@ public record StatsResponse(
 	}
 
 	public record RatedVisit(Long placeId, String name, short rating, LocalDate visitDate) {
+	}
+
+	public record RoutePoint(Long placeId, double latitude, double longitude) {
 	}
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { JSX, KeyboardEvent, MouseEvent } from "react";
+import type { JSX, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { useHome } from "../hooks/useHome";
 import { useStats } from "../hooks/useStats";
 import { buildSlides } from "./wrappedSlides";
@@ -13,6 +13,22 @@ interface WrappedProps {
 
 type Direction = "forward" | "backward";
 
+// Gestos sobre la diapositiva: deslizar más que esto en horizontal cambia de diapositiva y
+// mantener pulsado más que esto es una pausa (al soltar no avanza)
+const SWIPE_MIN_PX = 50;
+const HOLD_MIN_MS = 300;
+
+interface PointerStart {
+	x: number;
+	y: number;
+	time: number;
+}
+
+// Botones y campos de la diapositiva (buscar la casa...) funcionan sin gestos ni avance
+function isInteractive(target: EventTarget): boolean {
+	return (target as HTMLElement).closest("button, input, a, label") !== null;
+}
+
 /*
  * Resumen tipo "wrapped": pase de diapositivas a pantalla completa. Es un <dialog> modal:
  * el navegador se encarga de atrapar el foco, de Escape y de dejar inerte el mapa de detrás.
@@ -23,6 +39,11 @@ function Wrapped({ year, onClose }: WrappedProps): JSX.Element {
 	const homeQuery = useHome();
 	const [index, setIndex] = useState(0);
 	const [direction, setDirection] = useState<Direction>("forward");
+	// Mientras se mantiene pulsada la diapositiva, el avance automático se para
+	const [isHolding, setIsHolding] = useState(false);
+	const pointerStartRef = useRef<PointerStart | null>(null);
+	// El click que llega tras un deslizamiento o una pausa no debe avanzar
+	const ignoreClickRef = useRef(false);
 
 	const slides =
 		statsQuery.data && homeQuery.isSuccess ? buildSlides(statsQuery.data, homeQuery.data) : [];
@@ -47,10 +68,47 @@ function Wrapped({ year, onClose }: WrappedProps): JSX.Element {
 		setIndex(next);
 	}
 
-	// Como en las stories: el tercio izquierdo retrocede y el resto avanza. Los botones y
-	// campos de la diapositiva (buscar la casa...) funcionan sin pasar de diapositiva
+	function handlePointerDown(event: PointerEvent<HTMLDivElement>): void {
+		if (isInteractive(event.target)) {
+			return;
+		}
+		// Cada gesto empieza limpio: tras deslizar, la diapositiva se vuelve a montar y el click
+		// que se iba a ignorar puede no llegar nunca
+		ignoreClickRef.current = false;
+		pointerStartRef.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+		setIsHolding(true);
+	}
+
+	function handlePointerUp(event: PointerEvent<HTMLDivElement>): void {
+		const start = pointerStartRef.current;
+		pointerStartRef.current = null;
+		setIsHolding(false);
+		if (!start) {
+			return;
+		}
+		const dx = event.clientX - start.x;
+		const dy = event.clientY - start.y;
+		if (Math.abs(dx) > SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy)) {
+			// Como pasar fotos: deslizar hacia la izquierda trae la siguiente
+			ignoreClickRef.current = true;
+			goTo(dx < 0 ? current + 1 : current - 1);
+		} else if (event.timeStamp - start.time > HOLD_MIN_MS) {
+			ignoreClickRef.current = true;
+		}
+	}
+
+	function handlePointerCancel(): void {
+		pointerStartRef.current = null;
+		setIsHolding(false);
+	}
+
+	// Como en las stories: el tercio izquierdo retrocede y el resto avanza
 	function handleSlideClick(event: MouseEvent<HTMLDivElement>): void {
-		if ((event.target as HTMLElement).closest("button, input, a, label")) {
+		if (ignoreClickRef.current) {
+			ignoreClickRef.current = false;
+			return;
+		}
+		if (isInteractive(event.target)) {
 			return;
 		}
 		const bounds = event.currentTarget.getBoundingClientRect();
@@ -80,6 +138,7 @@ function Wrapped({ year, onClose }: WrappedProps): JSX.Element {
 			// Escape o el botón de cerrar: el dialog se cierra y avisa
 			onClose={onClose}
 			onKeyDown={handleKeyDown}
+			data-paused={isHolding}
 		>
 			<header className={styles.top}>
 				<ol className={styles.progress} aria-hidden="true">
@@ -87,7 +146,13 @@ function Wrapped({ year, onClose }: WrappedProps): JSX.Element {
 						<li
 							key={item.id}
 							data-state={itemIndex < current ? "seen" : itemIndex === current ? "current" : "next"}
-						/>
+						>
+							{/* El relleno de la diapositiva actual es el temporizador: al terminar su
+							    animación (CSS) se avanza. Pausarla en CSS pausa también el avance */}
+							{itemIndex === current && (
+								<span className={styles.fill} onAnimationEnd={() => goTo(current + 1)} />
+							)}
+						</li>
 					))}
 				</ol>
 				<button
@@ -144,6 +209,9 @@ function Wrapped({ year, onClose }: WrappedProps): JSX.Element {
 							aria-roledescription="diapositiva"
 							aria-label={`${current + 1} de ${slides.length}`}
 							onClick={handleSlideClick}
+							onPointerDown={handlePointerDown}
+							onPointerUp={handlePointerUp}
+							onPointerCancel={handlePointerCancel}
 						>
 							<div className={styles.content}>{slide.content}</div>
 						</div>
@@ -173,7 +241,7 @@ function Wrapped({ year, onClose }: WrappedProps): JSX.Element {
 								Volver al mapa
 							</button>
 						) : (
-							<span>{slide ? "Toca para avanzar" : ""}</span>
+							<span>{slide ? (isHolding ? "En pausa" : "Mantén para pausar") : ""}</span>
 						)}
 					</p>
 				</div>

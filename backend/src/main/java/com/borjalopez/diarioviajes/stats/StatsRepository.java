@@ -9,6 +9,7 @@ import com.borjalopez.diarioviajes.stats.dto.StatsResponse.CountryCount;
 import com.borjalopez.diarioviajes.stats.dto.StatsResponse.PeriodCount;
 import com.borjalopez.diarioviajes.stats.dto.StatsResponse.PlaceDistance;
 import com.borjalopez.diarioviajes.stats.dto.StatsResponse.RatedVisit;
+import com.borjalopez.diarioviajes.stats.dto.StatsResponse.RoutePoint;
 import com.borjalopez.diarioviajes.stats.dto.StatsResponse.TripSpan;
 
 import lombok.RequiredArgsConstructor;
@@ -262,6 +263,21 @@ class StatsRepository {
 				.param("year", year)
 				.param("limit", limit)
 				.query(Long.class)
+				.list();
+	}
+
+	// Cada visita del periodo con la posición de su lugar, de la más antigua a la más reciente.
+	// ST_Y es la latitud y ST_X la longitud
+	List<RoutePoint> routePoints(Integer year) {
+		return jdbcClient.sql("""
+				SELECT p.id AS place_id, ST_Y(p.geom) AS latitude, ST_X(p.geom) AS longitude
+				FROM visit v
+				JOIN place p ON p.id = v.place_id
+				WHERE """ + IN_PERIOD + """
+				ORDER BY v.visit_date, v.id
+				""")
+				.param("year", year)
+				.query(RoutePoint.class)
 				.list();
 	}
 

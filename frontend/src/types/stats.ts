@@ -34,6 +34,12 @@ export interface RatedVisit {
 	visitDate: string;
 }
 
+export interface RoutePoint {
+	placeId: number;
+	latitude: number;
+	longitude: number;
+}
+
 // Resumen de un año (o de todo el diario si year es null). Espejo de StatsResponse
 export interface Stats {
 	year: number | null;
@@ -53,4 +59,6 @@ export interface Stats {
 	busiestYear: PeriodCount | null;
 	topRated: RatedVisit | null;
 	photoUrls: string[];
+	// Paradas en orden cronológico (sin repetir la misma seguida), para dibujar la ruta
+	route: RoutePoint[];
 }

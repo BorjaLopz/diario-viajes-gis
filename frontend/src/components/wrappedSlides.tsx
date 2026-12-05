@@ -4,6 +4,7 @@ import type { Stats } from "../types/stats";
 import { formatDateRange } from "../utils/formatDateRange";
 import MarkerIcon from "./MarkerIcon";
 import { BigNumber, DistanceSlide } from "./WrappedParts";
+import WrappedRoute from "./WrappedRoute";
 import styles from "./Wrapped.module.css";
 
 /*
@@ -137,6 +138,23 @@ export function buildSlides(stats: Stats, home: Home | null): WrappedSlide[] {
 			</>
 		),
 	});
+
+	// Con una sola parada no hay recorrido que dibujar
+	if (stats.route.length > 1) {
+		slides.push({
+			id: "route",
+			tone: "ink",
+			content: (
+				<>
+					<p className={styles.kicker}>Tu ruta</p>
+					<WrappedRoute route={stats.route} />
+					<p className={styles.text}>
+						{NUMBER.format(stats.route.length)} paradas {period}, de la primera a la última.
+					</p>
+				</>
+			),
+		});
+	}
 
 	slides.push({
 		id: "distance",

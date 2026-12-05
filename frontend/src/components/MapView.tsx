@@ -8,13 +8,16 @@ import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import OSM from "ol/source/OSM";
 import VectorSource from "ol/source/Vector";
+import Cluster from "ol/source/Cluster";
 import { fromLonLat, toLonLat, transformExtent } from "ol/proj";
 import { boundingExtent } from "ol/extent";
 import "ol/ol.css";
 import type { FeatureLike } from "ol/Feature";
+import type { Style } from "ol/style";
 import { pinVisibility } from "../map/placeFilter";
 import type { MapFilter } from "../map/placeFilter";
 import { DRAFT_PIN_STYLE, pinStyleFor } from "../map/pinStyles";
+import { clusterStyleFor } from "../map/clusterStyles";
 import { slidePriority, slideStyleFor } from "../map/slideStyles";
 import { accuracyCircle, userLocationFeatures } from "../map/userLocation";
 import type { UserLocation } from "../hooks/useGeolocation";
@@ -41,6 +44,12 @@ const MOBILE_MAX_WIDTH = 640;
 const FOCUS_MAX_ZOOM = 16;
 // Las diapositivas con la portada solo aparecen con el mapa más cerca que esto (≈ nivel provincia)
 const SLIDES_MIN_ZOOM = 7;
+// Chinchetas a menos de esta distancia (px) se agrupan en un disco con el número de lugares
+const CLUSTER_DISTANCE_PX = 44;
+// Desde este zoom (≈ barrio) ya no se agrupa: se ve cada chincheta aunque se solapen
+const CLUSTER_MAX_ZOOM = 15;
+// Al tocar un grupo se encuadran sus lugares, como mucho hasta aquí (ya sin agrupar)
+const CLUSTER_FIT_MAX_ZOOM = 16;
 // Al ubicarte: cerca, pero sin pasarse si el GPS es muy preciso (se vería solo una calle)
 const LOCATION_MAX_ZOOM = 17;
 // Abajo queda la tarjeta de "Estás aquí": el punto se encuadra por encima de ella
@@ -94,7 +103,9 @@ function MapView({
 	const mapElementRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<OlMap | null>(null);
 	const hasFittedRef = useRef(false);
+	// Todas las chinchetas visibles salvo la seleccionada, que va aparte para no agruparse nunca
 	const [vectorSource] = useState(() => new VectorSource());
+	const [selectedSource] = useState(() => new VectorSource());
 	const [draftSource] = useState(() => new VectorSource());
 	const [slideSource] = useState(() => new VectorSource());
 	const [userLocationSource] = useState(() => new VectorSource());
@@ -105,20 +116,57 @@ function MapView({
 			return;
 		}
 
-		const pinLayer = new VectorLayer({ source: vectorSource });
+		// Lejos, grupos (Cluster junta las chinchetas cercanas en una sola); cerca, cada chincheta.
+		// Las dos capas leen la misma fuente y se reparten el zoom
+		const clusterSource = new Cluster({ source: vectorSource, distance: CLUSTER_DISTANCE_PX });
+		const clusterLayer = new VectorLayer({
+			source: clusterSource,
+			maxZoom: CLUSTER_MAX_ZOOM,
+			style: (cluster) => {
+				const members = cluster.get("features") as Feature[];
+				if (members.length === 1) {
+					return members[0].getStyle() as Style;
+				}
+				// El grupo solo se apaga si todos sus lugares están fuera del filtro
+				const allDimmed = members.every((member) => member.get("dimmed") === true);
+				return clusterStyleFor(members.length, allDimmed);
+			},
+		});
+		const pinLayer = new VectorLayer({ source: vectorSource, minZoom: CLUSTER_MAX_ZOOM });
+		const selectedLayer = new VectorLayer({ source: selectedSource });
+		// Lugares metidos en un grupo: sus diapositivas no se pintan (saldrían sueltas encima)
+		let groupedIds = new Set<number>();
+		clusterSource.on("change", () => {
+			groupedIds = new Set(
+				clusterSource
+					.getFeatures()
+					.map((cluster) => cluster.get("features") as Feature[])
+					.filter((members) => members.length > 1)
+					.flatMap((members) => members.map((member) => member.getId() as number)),
+			);
+			slideLayer.changed();
+		});
 		// declutter oculta las diapositivas que se solaparían; las chinchetas (otra capa) nunca
 		const slideLayer: VectorLayer<VectorSource> = new VectorLayer({
 			source: slideSource,
 			declutter: true,
 			minZoom: SLIDES_MIN_ZOOM,
 			renderOrder: bySlidePriority,
-			style: (feature) =>
-				slideStyleFor(
-					feature.get("place") as Place,
-					feature.get("selected") as boolean,
-					// Al cargar una portada hay que volver a pintar la capa para que aparezca
-					() => slideLayer.changed(),
-				) ?? undefined,
+			style: (feature, resolution) => {
+				const isClustering =
+					resolution > (mapRef.current?.getView().getResolutionForZoom(CLUSTER_MAX_ZOOM) ?? 0);
+				if (isClustering && groupedIds.has(feature.getId() as number)) {
+					return undefined;
+				}
+				return (
+					slideStyleFor(
+						feature.get("place") as Place,
+						feature.get("selected") as boolean,
+						// Al cargar una portada hay que volver a pintar la capa para que aparezca
+						() => slideLayer.changed(),
+					) ?? undefined
+				);
+			},
 		});
 		const map = new OlMap({
 			target: mapElement,
@@ -127,7 +175,9 @@ function MapView({
 				new TileLayer({ source: new OSM(), className: "base-tiles" }),
 				// Debajo de las chinchetas: una diapositiva nunca tapa la chincheta de otro lugar
 				slideLayer,
+				clusterLayer,
 				pinLayer,
+				selectedLayer,
 				// Por encima de las chinchetas: si estás junto a un lugar, el punto azul sigue viéndose
 				new VectorLayer({ source: userLocationSource }),
 				new VectorLayer({ source: draftSource, style: DRAFT_PIN_STYLE }),
@@ -142,11 +192,30 @@ function MapView({
 		// Los pines y las diapositivas de lugares son "clicables"; el provisional no
 		const hitOptions = {
 			hitTolerance: HIT_TOLERANCE,
-			layerFilter: (layer: unknown) => layer === pinLayer || layer === slideLayer,
+			layerFilter: (layer: unknown) =>
+				layer === clusterLayer ||
+				layer === pinLayer ||
+				layer === selectedLayer ||
+				layer === slideLayer,
 		};
 
 		map.on("singleclick", (event) => {
-			const feature = map.forEachFeatureAtPixel(event.pixel, (clicked) => clicked, hitOptions);
+			const clicked = map.forEachFeatureAtPixel(event.pixel, (hit) => hit, hitOptions);
+			const members = clicked?.get("features") as Feature[] | undefined;
+			// Un grupo: se acerca el mapa a sus lugares hasta que se separan
+			if (members && members.length > 1) {
+				const extent = boundingExtent(
+					members.map((member) => (member.getGeometry() as Point).getCoordinates()),
+				);
+				map.getView().fit(extent, {
+					padding: FIT_PADDING,
+					maxZoom: CLUSTER_FIT_MAX_ZOOM,
+					duration: FIT_DURATION_MS,
+				});
+				return;
+			}
+			// Un grupo de uno es la propia chincheta
+			const feature = members ? members[0] : clicked;
 			const placeId = feature?.getId();
 			if (typeof placeId === "number") {
 				onPinClick(placeId);
@@ -167,7 +236,15 @@ function MapView({
 			mapRef.current = null;
 			hasFittedRef.current = false;
 		};
-	}, [vectorSource, draftSource, slideSource, userLocationSource, onPinClick, onMapClick]);
+	}, [
+		vectorSource,
+		selectedSource,
+		draftSource,
+		slideSource,
+		userLocationSource,
+		onPinClick,
+		onMapClick,
+	]);
 
 	useEffect(() => {
 		// El seleccionado siempre se ve, aunque el filtro lo deje fuera
@@ -179,20 +256,22 @@ function MapView({
 			})
 			.filter(({ selected, visibility }) => selected || visibility !== "hidden");
 
+		const pins = shown.map(({ place, selected, dimmed }) => {
+			const feature = new Feature({
+				geometry: new Point(fromLonLat([place.longitude, place.latitude])),
+				name: place.name,
+				dimmed,
+			});
+			feature.setId(place.id);
+			feature.setStyle(
+				pinStyleFor(place, { selected, dimmed, filterTripId: filter.tripId }, tripsById),
+			);
+			return feature;
+		});
 		vectorSource.clear();
-		vectorSource.addFeatures(
-			shown.map(({ place, selected, dimmed }) => {
-				const feature = new Feature({
-					geometry: new Point(fromLonLat([place.longitude, place.latitude])),
-					name: place.name,
-				});
-				feature.setId(place.id);
-				feature.setStyle(
-					pinStyleFor(place, { selected, dimmed, filterTripId: filter.tripId }, tripsById),
-				);
-				return feature;
-			}),
-		);
+		vectorSource.addFeatures(pins.filter((pin) => pin.getId() !== selectedPlaceId));
+		selectedSource.clear();
+		selectedSource.addFeatures(pins.filter((pin) => pin.getId() === selectedPlaceId));
 		// Una diapositiva por lugar con portada (salvo los apagados por el filtro: solo serían
 		// ruido); el estilo (y la carga de la foto) va en la capa
 		slideSource.clear();
@@ -211,7 +290,7 @@ function MapView({
 					return feature;
 				}),
 		);
-	}, [places, tripsById, filter, selectedPlaceId, vectorSource, slideSource]);
+	}, [places, tripsById, filter, selectedPlaceId, vectorSource, selectedSource, slideSource]);
 
 	useEffect(() => {
 		draftSource.clear();
