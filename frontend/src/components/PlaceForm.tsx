@@ -5,9 +5,17 @@ import { useReverseGeocode } from "../hooks/useReverseGeocode";
 import type { Place, PlaceRequest } from "../types/place";
 import SidePanel from "./SidePanel";
 import styles from "../styles/form.module.css";
+import placeStyles from "./PlaceForm.module.css";
 import { useSavePlace } from "../hooks/useSavePlace";
+import buttons from "../styles/buttons.module.css";
 
 const COORDINATE_DECIMALS = 5;
+const COUNTRY_NAMES = new Intl.DisplayNames(["es"], { type: "region" });
+
+// Intl.DisplayNames lanza RangeError con códigos mal formados (p. ej. mientras se escribe "E")
+function countryName(code: string): string {
+	return /^[A-Za-z]{2}$/.test(code) ? (COUNTRY_NAMES.of(code.toUpperCase()) ?? code) : code;
+}
 
 interface PlaceFormValues {
 	name: string;
@@ -77,6 +85,16 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 	const fieldErrors = getFieldErrors(savePlaceMutation.error);
 	const hasFieldErrors = Object.keys(fieldErrors).length > 0;
 
+	// Ciudad y país van resumidos en una tarjeta; los campos solo se abren con "Cambiar",
+	// si el backend los marca con error o si la geocodificación no ha sabido el país (es obligatorio)
+	const [isEditingLocation, setIsEditingLocation] = useState(false);
+	const showLocationFields =
+		isEditingLocation ||
+		Boolean(fieldErrors.city || fieldErrors.countryCode) ||
+		(!reverseGeocodeQuery.isFetching && countryCode === "");
+	// Las notas se pliegan en el alta para que el formulario quepa sin scroll
+	const [showNotes, setShowNotes] = useState(values.notes !== "");
+
 	function updateField<K extends keyof PlaceFormValues>(field: K, value: PlaceFormValues[K]): void {
 		setValues((current) => ({ ...current, [field]: value }));
 	}
@@ -117,6 +135,7 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 					<input
 						type="text"
 						required
+						placeholder="¿Cómo lo recordarás?"
 						aria-invalid={Boolean(fieldErrors.name)}
 						value={values.name}
 						onChange={(event) => updateField("name", event.target.value)}
@@ -124,59 +143,91 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 					{fieldErrors.name && <span className={styles.fieldError}>{fieldErrors.name}</span>}
 				</label>
 
-				<label className={styles.field}>
-					Ciudad
-					<input
-						type="text"
-						value={city}
-						placeholder={autofillPlaceholder}
-						onChange={(event) => updateAutofillField("city", event.target.value)}
-					/>
-				</label>
+				{showLocationFields ? (
+					<div className={styles.row}>
+						<label className={styles.field}>
+							Ciudad
+							<input
+								type="text"
+								value={city}
+								placeholder={autofillPlaceholder}
+								onChange={(event) => updateAutofillField("city", event.target.value)}
+							/>
+						</label>
 
-				<label className={styles.field}>
-					País (código ISO, p. ej. ES)
-					<input
-						type="text"
-						required
-						maxLength={2}
-						pattern="[A-Za-z]{2}"
-						aria-invalid={Boolean(fieldErrors.countryCode)}
-						value={countryCode}
-						placeholder={autofillPlaceholder}
-						onChange={(event) => updateAutofillField("countryCode", event.target.value)}
-					/>
-					{fieldErrors.countryCode && (
-						<span className={styles.fieldError}>{fieldErrors.countryCode}</span>
-					)}
-				</label>
+						<label className={styles.field}>
+							País (código, p. ej. ES)
+							<input
+								type="text"
+								required
+								maxLength={2}
+								pattern="[A-Za-z]{2}"
+								aria-invalid={Boolean(fieldErrors.countryCode)}
+								value={countryCode}
+								placeholder={autofillPlaceholder}
+								onChange={(event) => updateAutofillField("countryCode", event.target.value)}
+							/>
+							{fieldErrors.countryCode && (
+								<span className={styles.fieldError}>{fieldErrors.countryCode}</span>
+							)}
+						</label>
+					</div>
+				) : (
+					<div className={placeStyles.location}>
+						<span>
+							<span className={placeStyles.city}>
+								{reverseGeocodeQuery.isFetching ? "Detectando…" : city || "Sin ciudad"}
+							</span>
+							<span className={placeStyles.country}>{countryName(countryCode)}</span>
+						</span>
+						<button
+							type="button"
+							className={buttons.link}
+							onClick={() => setIsEditingLocation(true)}
+						>
+							Cambiar
+						</button>
+					</div>
+				)}
 
-				<label className={styles.checkbox}>
-					<input
-						type="checkbox"
-						checked={values.favorite}
-						onChange={(event) => updateField("favorite", event.target.checked)}
-					/>
-					Favorito
-				</label>
+				<div className={placeStyles.toggles}>
+					<button
+						type="button"
+						className={placeStyles.toggle}
+						aria-pressed={values.favorite}
+						onClick={() => updateField("favorite", !values.favorite)}
+					>
+						<span aria-hidden="true">★</span> Favorito
+					</button>
+					<button
+						type="button"
+						className={placeStyles.toggle}
+						aria-pressed={values.wishlist}
+						onClick={() => updateField("wishlist", !values.wishlist)}
+					>
+						<span aria-hidden="true">◇</span> Quiero ir
+					</button>
+				</div>
 
-				<label className={styles.checkbox}>
-					<input
-						type="checkbox"
-						checked={values.wishlist}
-						onChange={(event) => updateField("wishlist", event.target.checked)}
-					/>
-					Wishlist
-				</label>
-
-				<label className={styles.field}>
-					Notas
-					<textarea
-						rows={4}
-						value={values.notes}
-						onChange={(event) => updateField("notes", event.target.value)}
-					/>
-				</label>
+				{showNotes ? (
+					<label className={styles.field}>
+						Notas
+						<textarea
+							rows={3}
+							autoFocus={values.notes === ""}
+							value={values.notes}
+							onChange={(event) => updateField("notes", event.target.value)}
+						/>
+					</label>
+				) : (
+					<button
+						type="button"
+						className={`${buttons.link} ${placeStyles.addNotes}`}
+						onClick={() => setShowNotes(true)}
+					>
+						+ Añadir notas
+					</button>
+				)}
 
 				{savePlaceMutation.error && (
 					<p className={styles.error}>
@@ -184,14 +235,10 @@ function PlaceForm({ place, latitude, longitude, onCancel, onSaved }: PlaceFormP
 					</p>
 				)}
 
-				<div className={styles.actions}>
-					<button type="button" onClick={onCancel}>
-						Cancelar
-					</button>
-					<button type="submit" disabled={savePlaceMutation.isPending}>
-						{savePlaceMutation.isPending ? "Guardando…" : "Guardar"}
-					</button>
-				</div>
+				{/* Cancelar es la X del panel: una sola acción a todo el ancho, al alcance del pulgar */}
+				<button type="submit" className={placeStyles.submit} disabled={savePlaceMutation.isPending}>
+					{savePlaceMutation.isPending ? "Guardando…" : place ? "Guardar cambios" : "Guardar lugar"}
+				</button>
 			</form>
 		</SidePanel>
 	);
