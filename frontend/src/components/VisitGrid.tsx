@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import type { Visit } from "../types/visit";
 import { formatVisitDateShort } from "../utils/formatVisitDate";
+import { isPlannedVisit } from "../utils/plannedVisit";
 import styles from "./VisitGrid.module.css";
 
 const MAX_RATING = 5;
@@ -71,10 +72,14 @@ function VisitGrid({ visits, onSelect, onAdd }: VisitGridProps): JSX.Element {
 							</span>
 							<span className={styles.caption}>
 								<span className={styles.stamp}>{date}</span>
-								{visit.rating !== null && (
-									<span className={styles.rating} aria-label={`${visit.rating} de ${MAX_RATING}`}>
-										{"★".repeat(visit.rating)}
-									</span>
+								{isPlannedVisit(visit) ? (
+									<span className={styles.planned}>Prevista</span>
+								) : (
+									visit.rating !== null && (
+										<span className={styles.rating} aria-label={`${visit.rating} de ${MAX_RATING}`}>
+											{"★".repeat(visit.rating)}
+										</span>
+									)
 								)}
 							</span>
 						</button>

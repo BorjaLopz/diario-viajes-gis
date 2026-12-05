@@ -25,10 +25,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class StatsRepository {
 
+	// Las visitas previstas (fecha futura) aún no cuentan: el resumen es de lo ya vivido.
+	// Pasan a contar solas cuando llega su fecha
+	private static final String ALREADY_VISITED = "v.visit_date <= CURRENT_DATE";
+
 	// Filtro común sobre la visita "v". Los CAST hacen falta porque, si year es null,
 	// PostgreSQL no sabría de qué tipo es el parámetro
-	private static final String IN_PERIOD = """
-			(CAST(:year AS integer) IS NULL
+	private static final String IN_PERIOD = ALREADY_VISITED + """
+			 AND (CAST(:year AS integer) IS NULL
 			 OR EXTRACT(YEAR FROM v.visit_date) = CAST(:year AS integer))
 			""";
 
@@ -63,9 +67,9 @@ class StatsRepository {
 	// list() y no single(): con la tabla vacía MIN devuelve una fila con null
 	Integer firstYear() {
 		return firstOrNull(jdbcClient.sql("""
-				SELECT CAST(MIN(EXTRACT(YEAR FROM visit_date)) AS integer)
-				FROM visit
-				""")
+				SELECT CAST(MIN(EXTRACT(YEAR FROM v.visit_date)) AS integer)
+				FROM visit v
+				WHERE """ + ALREADY_VISITED)
 				.query(Integer.class)
 				.list());
 	}
@@ -90,6 +94,7 @@ class StatsRepository {
 				SELECT p.country_code
 				FROM visit v
 				JOIN place p ON p.id = v.place_id
+				WHERE """ + ALREADY_VISITED + """
 				GROUP BY p.country_code
 				HAVING MIN(EXTRACT(YEAR FROM v.visit_date)) = :year
 				ORDER BY p.country_code
@@ -105,6 +110,7 @@ class StatsRepository {
 				FROM (
 				    SELECT v.place_id
 				    FROM visit v
+				    WHERE """ + ALREADY_VISITED + """
 				    GROUP BY v.place_id
 				    HAVING MIN(EXTRACT(YEAR FROM v.visit_date)) = :year
 				) first_visits
@@ -194,6 +200,7 @@ class StatsRepository {
 				       COUNT(DISTINCT v.place_id) AS place_count
 				FROM visit v
 				WHERE EXTRACT(YEAR FROM v.visit_date) = :year AND v.date_precision <> 'YEAR'
+				  AND """ + ALREADY_VISITED + """
 				GROUP BY period
 				ORDER BY place_count DESC, period
 				LIMIT 1
@@ -208,6 +215,7 @@ class StatsRepository {
 				SELECT CAST(EXTRACT(YEAR FROM v.visit_date) AS integer) AS period,
 				       COUNT(DISTINCT v.place_id) AS place_count
 				FROM visit v
+				WHERE """ + ALREADY_VISITED + """
 				GROUP BY period
 				ORDER BY place_count DESC, period DESC
 				LIMIT 1

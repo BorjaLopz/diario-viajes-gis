@@ -51,6 +51,8 @@ export interface MarkerOptions {
 	shape: MarkerShape;
 	// Wishlist: cabeza hueca
 	hollow?: boolean;
+	// Solo visitas previstas: hueca y con borde discontinuo, "aún por revelar"
+	planned?: boolean;
 	// Favorito: estrellita roja encima
 	favorite?: boolean;
 	selected?: boolean;
@@ -113,13 +115,16 @@ export function markerSvg({
 	color,
 	shape,
 	hollow = false,
+	planned = false,
 	favorite = false,
 	selected = false,
 }: MarkerOptions): string {
 	const shade = darken(color, 0.45);
-	const stroke = selected ? INK : hollow ? color : shade;
-	const strokeWidth = selected ? 1.75 : hollow ? 2.5 : 0.75;
-	const fill = hollow ? "#ffffff" : "url(#head)";
+	const isHollow = hollow || planned;
+	const stroke = selected ? INK : isHollow ? color : shade;
+	const strokeWidth = selected ? 1.75 : isHollow ? 2.5 : 0.75;
+	const fill = isHollow ? "#ffffff" : "url(#head)";
+	const dash = planned ? ` stroke-dasharray="3.2 2.4"` : "";
 	const star = favorite
 		? `<polygon points="${starPoints(27, 6.5, 6, 2.6)}" fill="${FAVORITE_RED}" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>`
 		: "";
@@ -135,7 +140,7 @@ export function markerSvg({
 	<ellipse cx="9" cy="44" rx="3.5" ry="1.3" fill="#000" opacity="0.28"/>
 	<path d="M14.6 24 L9 44" stroke="#7b7e84" stroke-width="1.8" stroke-linecap="round"/>
 	<path d="M14.2 24.5 L9.4 42" stroke="#e4e6e9" stroke-width="0.6" stroke-linecap="round"/>
-	${headShape(shape, `fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"`)}
+	${headShape(shape, `fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${dash}`)}
 	${star}
 </svg>`;
 }

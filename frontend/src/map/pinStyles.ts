@@ -3,11 +3,13 @@ import type { Place } from "../types/place";
 import type { Trip } from "../types/trip";
 import { DEFAULT_MARKER, NEEDLE_TIP, markerDataUri } from "./markers";
 import type { MarkerOptions } from "./markers";
+import { isPlannedPlace } from "../utils/plannedVisit";
 
 /*
  * Estilos de OpenLayers para las chinchetas. El color y la forma salen del viaje más
  * reciente del lugar (o la amarilla de siempre si no tiene viaje); favorito y wishlist
- * se marcan encima: estrellita y cabeza hueca.
+ * se marcan encima: estrellita y cabeza hueca. Un lugar con solo visitas previstas
+ * lleva la cabeza hueca con borde discontinuo.
  */
 
 const SELECTED_SCALE = 1.35;
@@ -56,6 +58,7 @@ export function pinStyleFor(
 		color: trip?.color ?? DEFAULT_MARKER.color,
 		shape: trip?.markerShape ?? DEFAULT_MARKER.shape,
 		hollow: place.wishlist,
+		planned: isPlannedPlace(place),
 		favorite: place.favorite,
 		selected,
 	};

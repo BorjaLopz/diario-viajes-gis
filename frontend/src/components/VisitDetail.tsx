@@ -5,6 +5,7 @@ import { useDeleteVisit } from "../hooks/useDeleteVisit";
 import { useTrips } from "../hooks/useTrips";
 import { formatDateRange } from "../utils/formatDateRange";
 import { formatVisitDate } from "../utils/formatVisitDate";
+import { isPlannedVisit } from "../utils/plannedVisit";
 import { formatNights, stayNights } from "../utils/stayNights";
 import VisitForm from "./VisitForm";
 import PhotoGallery from "./PhotoGallery";
@@ -91,6 +92,10 @@ function VisitDetail({ visit, onBack }: VisitDetailProps): JSX.Element {
 							</span>
 						)}
 					</div>
+
+					{isPlannedVisit(visit) && (
+						<p className={styles.planned}>Prevista · aún no cuenta en el resumen</p>
+					)}
 
 					{trip && <p className={styles.trip}>Viaje: {trip.name}</p>}
 

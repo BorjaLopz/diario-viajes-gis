@@ -1,5 +1,6 @@
 package com.borjalopez.diarioviajes.place;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -106,6 +107,7 @@ public class PlaceService {
 				place.isWishlist(),
 				place.getNotes(),
 				summary != null ? summary.getVisitCount() : 0,
+				summary != null ? LocalDate.parse(summary.getFirstVisitDate()) : null,
 				coverPhotoId != null ? PhotoUrls.thumbnail(coverPhotoId) : null,
 				summary != null ? summary.getCoverYear() : null,
 				tripIds,

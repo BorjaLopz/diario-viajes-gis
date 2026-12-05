@@ -130,7 +130,6 @@ function VisitForm({
 						type={DATE_INPUT_TYPES[precision]}
 						required
 						min={isoDateToInput(MIN_VISIT_DATE, precision)}
-						max={isoDateToInput(todayIsoDate(), precision)}
 						value={dateValue}
 						onChange={(event) => setDateValue(event.target.value)}
 						aria-invalid={Boolean(fieldErrors.visitDate)}

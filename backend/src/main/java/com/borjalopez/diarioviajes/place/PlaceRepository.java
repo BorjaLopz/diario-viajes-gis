@@ -11,7 +11,8 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
 
 	/*
 	 * Resumen de varios lugares en una sola consulta:
-	 * - "s": número de visitas de cada lugar.
+	 * - "s": número de visitas de cada lugar y fecha de la primera (como texto ISO: así la
+	 *   proyección no depende de cómo convierta Hibernate el tipo date en consultas nativas).
 	 * - "c": con DISTINCT ON se queda, por lugar, con la primera fila según el ORDER BY:
 	 *   la visita más reciente que tiene fotos y, dentro de ella, su portada (la marcada o,
 	 *   si no hay, la primera de la galería). Es el mismo criterio que la portada de la visita.
@@ -22,10 +23,11 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
 	@Query(value = """
 			SELECT s.place_id AS "placeId",
 			       s.visit_count AS "visitCount",
+			       CAST(s.first_visit_date AS text) AS "firstVisitDate",
 			       c.photo_id AS "coverPhotoId",
 			       c.cover_year AS "coverYear"
 			FROM (
-			    SELECT place_id, COUNT(*) AS visit_count
+			    SELECT place_id, COUNT(*) AS visit_count, MIN(visit_date) AS first_visit_date
 			    FROM visit
 			    WHERE place_id IN (:placeIds)
 			    GROUP BY place_id

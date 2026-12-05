@@ -189,7 +189,7 @@ home (una sola fila)
   - `DataIntegrityViolationException` → **409** con mensaje genérico; el detalle va al log (`log.warn`), nunca al cliente.
   - `AuthenticationException` → **401** ("Usuario o contraseña incorrectos", sin decir cuál falla) y `TooManyLoginAttemptsException` → **429**.
 - Una excepción nueva solo necesita extender la base adecuada; no se toca el handler.
-- Mensajes de Bean Validation en **español** (los ve el usuario). `@PastOrPresent` en `visitDate`.
+- Mensajes de Bean Validation en **español** (los ve el usuario). `visitDate` admite fechas futuras: es una **visita prevista** (viaje ya planificado). No hay columna: se deduce de la fecha (`utils/plannedVisit.ts` en el front), la ficha la marca como "Prevista", un lugar con solo visitas previstas (`firstVisitDate` futura en `GET /api/places`) lleva la chincheta hueca con borde discontinuo, y `StatsRepository` no la cuenta (`visit_date <= CURRENT_DATE`) hasta que llega su día. La importación sí exige `@PastOrPresent`.
 
 ### API REST (estado actual)
 Todo `/api/**` exige sesión salvo `/api/auth/login` y `/api/auth/me` (ver "Autenticación").
@@ -226,7 +226,7 @@ Pruebas manuales con **Postman**: primero `GET /api/auth/me` (cookie `XSRF-TOKEN
 - **Fuerza bruta**: 5 fallos seguidos bloquean el login 15 minutos (`LoginAttemptService`, contador global en memoria, no por IP: detrás del proxy la IP no es fiable).
 
 ### Configuración (`src/main/resources/`)
-- `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `spring.mvc.problemdetails.enabled: true`, subidas de hasta 25 MB (`spring.servlet.multipart`). **Sin `hibernate.jdbc.time_zone`**: esa propiedad desplazaba también los `LocalDateTime` (p. ej. `photo.taken_at`, hora local del EXIF sin zona) al convertirlos a UTC. Los `timestamptz` se guardan bien sin ella. Tampoco se pone la JVM en UTC: `@PastOrPresent` usa su reloj y rechazaría "hoy" de madrugada.
+- `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `spring.mvc.problemdetails.enabled: true`, subidas de hasta 25 MB (`spring.servlet.multipart`). **Sin `hibernate.jdbc.time_zone`**: esa propiedad desplazaba también los `LocalDateTime` (p. ej. `photo.taken_at`, hora local del EXIF sin zona) al convertirlos a UTC. Los `timestamptz` se guardan bien sin ella. Tampoco se pone la JVM en UTC: `@PastOrPresent` (importación) usa su reloj y rechazaría "hoy" de madrugada.
 - `app.photos.dir`: carpeta de las fotos (`PhotoStorageProperties`, validada al arrancar). En dev, `../uploads/photos` (en `.gitignore`); en prod, variable de entorno apuntando al volumen Docker.
 - `application-dev.yaml`: URL por el túnel (`localhost:5433`) y log de SQL de Hibernate.
 - `application.yaml` también define la sesión (`server.servlet.session.*`) y `app.auth.username/password` desde `${APP_USERNAME}` / `${APP_PASSWORD}`.

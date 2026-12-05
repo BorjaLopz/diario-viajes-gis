@@ -9,6 +9,9 @@ public interface PlaceSummary {
 
 	Long getVisitCount();
 
+	// Fecha ISO de la primera visita (posterior a hoy = lugar solo con visitas previstas)
+	String getFirstVisitDate();
+
 	// Portada de la visita más reciente que tiene fotos; null si ninguna tiene
 	Long getCoverPhotoId();
 

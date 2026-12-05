@@ -131,3 +131,14 @@
 		transition: none;
 	}
 }
+
+/* Visita prevista: aún sin revelar, en tinta suave */
+.planned {
+	flex-shrink: 0;
+	color: var(--ink-3);
+	font-size: var(--text-xs);
+	font-stretch: var(--stretch-stamp);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
