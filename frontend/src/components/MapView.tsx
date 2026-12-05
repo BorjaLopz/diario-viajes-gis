@@ -16,6 +16,8 @@ import { pinVisibility } from "../map/placeFilter";
 import type { MapFilter } from "../map/placeFilter";
 import { DRAFT_PIN_STYLE, pinStyleFor } from "../map/pinStyles";
 import { slidePriority, slideStyleFor } from "../map/slideStyles";
+import { accuracyCircle, userLocationFeatures } from "../map/userLocation";
+import type { UserLocation } from "../hooks/useGeolocation";
 import type { Coordinates, MapTarget } from "../types/geo";
 import type { Place } from "../types/place";
 import type { Trip } from "../types/trip";
@@ -39,6 +41,13 @@ const MOBILE_MAX_WIDTH = 640;
 const FOCUS_MAX_ZOOM = 16;
 // Las diapositivas con la portada solo aparecen con el mapa más cerca que esto (≈ nivel provincia)
 const SLIDES_MIN_ZOOM = 7;
+// Al ubicarte: cerca, pero sin pasarse si el GPS es muy preciso (se vería solo una calle)
+const LOCATION_MAX_ZOOM = 17;
+// Abajo queda la tarjeta de "Estás aquí": el punto se encuadra por encima de ella
+const LOCATION_FIT_PADDING_DESKTOP = [96, 64, 200, 64];
+// En el móvil, en la mitad de arriba: así sigue a la vista cuando se abre el alta, cuya hoja
+// inferior ocupa más de media pantalla
+const LOCATION_MOBILE_BOTTOM_SHARE = 0.55;
 
 // Orden de pintado de las diapositivas: con declutter, la que se pinta antes tiene prioridad
 function bySlidePriority(a: FeatureLike, b: FeatureLike): number {
@@ -50,6 +59,8 @@ export interface MapViewHandle {
 	flyTo: (target: MapTarget) => void;
 	// Encuadra varios puntos (p. ej. los lugares de un viaje)
 	fitTo: (points: Coordinates[]) => void;
+	// Encuadra tu posición con su círculo de precisión
+	showUserLocation: (location: UserLocation) => void;
 }
 
 interface MapViewProps {
@@ -62,6 +73,8 @@ interface MapViewProps {
 	selectedPlaceId: number | null;
 	// Punto del formulario de alta (pin provisional); null si no se está creando nada
 	draftLocation: Coordinates | null;
+	// Tu posición (punto azul); null si no se ha pedido o se ha descartado
+	userLocation: UserLocation | null;
 	onPinClick: (placeId: number) => void;
 	onMapClick: (latitude: number, longitude: number) => void;
 	ref?: Ref<MapViewHandle>;
@@ -73,6 +86,7 @@ function MapView({
 	filter,
 	selectedPlaceId,
 	draftLocation,
+	userLocation,
 	onPinClick,
 	onMapClick,
 	ref,
@@ -83,6 +97,7 @@ function MapView({
 	const [vectorSource] = useState(() => new VectorSource());
 	const [draftSource] = useState(() => new VectorSource());
 	const [slideSource] = useState(() => new VectorSource());
+	const [userLocationSource] = useState(() => new VectorSource());
 
 	useEffect(() => {
 		const mapElement = mapElementRef.current;
@@ -113,6 +128,8 @@ function MapView({
 				// Debajo de las chinchetas: una diapositiva nunca tapa la chincheta de otro lugar
 				slideLayer,
 				pinLayer,
+				// Por encima de las chinchetas: si estás junto a un lugar, el punto azul sigue viéndose
+				new VectorLayer({ source: userLocationSource }),
 				new VectorLayer({ source: draftSource, style: DRAFT_PIN_STYLE }),
 			],
 			view: new View({
@@ -150,7 +167,7 @@ function MapView({
 			mapRef.current = null;
 			hasFittedRef.current = false;
 		};
-	}, [vectorSource, draftSource, slideSource, onPinClick, onMapClick]);
+	}, [vectorSource, draftSource, slideSource, userLocationSource, onPinClick, onMapClick]);
 
 	useEffect(() => {
 		// El seleccionado siempre se ve, aunque el filtro lo deje fuera
@@ -206,6 +223,13 @@ function MapView({
 	}, [draftLocation, draftSource]);
 
 	useEffect(() => {
+		userLocationSource.clear();
+		if (userLocation) {
+			userLocationSource.addFeatures(userLocationFeatures(userLocation));
+		}
+	}, [userLocation, userLocationSource]);
+
+	useEffect(() => {
 		const map = mapRef.current;
 		const extent = vectorSource.getExtent();
 		if (!map || !extent || hasFittedRef.current || places.length === 0) {
@@ -253,6 +277,24 @@ function MapView({
 				view.fit(extent, {
 					padding: isMobile ? TRIP_FIT_PADDING_MOBILE : TRIP_FIT_PADDING_DESKTOP,
 					maxZoom: FIT_MAX_ZOOM,
+					duration: FIT_DURATION_MS,
+				});
+			},
+			showUserLocation(location: UserLocation): void {
+				const view = mapRef.current?.getView();
+				if (!view) {
+					return;
+				}
+				// Se encuadra el círculo entero: con una ubicación imprecisa (wifi) se ve toda la zona
+				// en la que puedes estar, no solo el centro
+				const [width = 0, height = 0] = mapRef.current?.getSize() ?? [];
+				const padding =
+					width <= MOBILE_MAX_WIDTH
+						? [120, 32, Math.round(height * LOCATION_MOBILE_BOTTOM_SHARE), 32]
+						: LOCATION_FIT_PADDING_DESKTOP;
+				view.fit(accuracyCircle(location).getExtent(), {
+					padding,
+					maxZoom: LOCATION_MAX_ZOOM,
 					duration: FIT_DURATION_MS,
 				});
 			},

@@ -31,13 +31,25 @@ interface VisitFormProps {
 	placeId: number;
 	visit: Visit | null;
 	onDone: () => void;
+	// Alta "en el sitio" (desde Ubicarme): la fecha viene rellena con hoy
+	startWithToday?: boolean;
 }
 
-function VisitForm({ placeId, onDone, visit }: VisitFormProps): JSX.Element {
+function initialDateValue(visit: Visit | null, startWithToday: boolean): string {
+	if (visit) {
+		return isoDateToInput(visit.visitDate, visit.datePrecision);
+	}
+	return startWithToday ? isoDateToInput(todayIsoDate(), "DAY") : "";
+}
+
+function VisitForm({
+	placeId,
+	onDone,
+	visit,
+	startWithToday = false,
+}: VisitFormProps): JSX.Element {
 	const [precision, setPrecision] = useState<DatePrecision>(visit?.datePrecision ?? "DAY");
-	const [dateValue, setDateValue] = useState(
-		visit ? isoDateToInput(visit.visitDate, visit.datePrecision) : "",
-	);
+	const [dateValue, setDateValue] = useState(() => initialDateValue(visit, startWithToday));
 	const [rating, setRating] = useState(visit?.rating?.toString() ?? "");
 	const [notes, setNotes] = useState(visit?.notes ?? "");
 	const saveVisitMutation = useSaveVisit(placeId, visit?.id ?? null);

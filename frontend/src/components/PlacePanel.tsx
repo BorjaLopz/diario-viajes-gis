@@ -31,10 +31,20 @@ interface PlacePanelProps {
 	onClose: () => void;
 	onEdit: () => void;
 	onDeleted: () => void;
+	// Abrir directamente el alta de visita (p. ej. desde "Ubicarme", junto a un lugar ya guardado)
+	startWithNewVisit?: boolean;
 }
 
-function PlacePanel({ place, onClose, onEdit, onDeleted }: PlacePanelProps): JSX.Element {
-	const [visitView, setVisitView] = useState<VisitView>({ kind: "grid" });
+function PlacePanel({
+	place,
+	onClose,
+	onEdit,
+	onDeleted,
+	startWithNewVisit = false,
+}: PlacePanelProps): JSX.Element {
+	const [visitView, setVisitView] = useState<VisitView>(
+		startWithNewVisit ? { kind: "add" } : { kind: "grid" },
+	);
 	const { data: visits = NO_VISITS, isPending, isError, error } = usePlaceVisits(place.id);
 	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 	const deleteMutation = useDeletePlace();
@@ -116,7 +126,12 @@ function PlacePanel({ place, onClose, onEdit, onDeleted }: PlacePanelProps): JSX
 			</div>
 
 			{visitView.kind === "add" ? (
-				<VisitForm placeId={place.id} onDone={showGrid} visit={null} />
+				<VisitForm
+					placeId={place.id}
+					onDone={showGrid}
+					visit={null}
+					startWithToday={startWithNewVisit}
+				/>
 			) : isPending ? (
 				<p className={styles.message}>Cargando visitas…</p>
 			) : isError ? (

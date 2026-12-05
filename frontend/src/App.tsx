@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import type { JSX } from "react";
 import ImportPanel from "./components/ImportPanel";
+import LocateButton from "./components/LocateButton";
+import LocationCard from "./components/LocationCard";
 import MapActions from "./components/MapActions";
 import MapView from "./components/MapView";
 import PlaceForm from "./components/PlaceForm";
@@ -9,7 +11,9 @@ import TripLegend from "./components/TripLegend";
 import TripsPanel from "./components/TripsPanel";
 import Wrapped from "./components/Wrapped";
 import YearTimeline from "./components/YearTimeline";
+import { useGeolocation } from "./hooks/useGeolocation";
 import { useYearTimeline } from "./hooks/useYearTimeline";
+import { findNearbyPlace } from "./utils/nearbyPlace";
 import type { MapFilter } from "./map/placeFilter";
 import { usePlaces } from "./hooks/usePlaces";
 import { useTrips } from "./hooks/useTrips";
@@ -20,9 +24,11 @@ import type { MapViewHandle } from "./components/MapView";
 
 type PanelState =
 	| { mode: "closed" }
-	| { mode: "view"; placeId: number }
+	// startWithNewVisit: abrir la ficha directamente en el alta de visita (registro en el sitio)
+	| { mode: "view"; placeId: number; startWithNewVisit?: boolean }
 	| { mode: "edit"; placeId: number }
-	| { mode: "create"; latitude: number; longitude: number }
+	// fromLocation: alta desde "Ubicarme"; al guardar, se sigue con la visita de hoy
+	| { mode: "create"; latitude: number; longitude: number; fromLocation?: boolean }
 	| { mode: "import" }
 	| { mode: "trips" };
 
@@ -43,6 +49,19 @@ function App(): JSX.Element {
 	const [filterTripId, setFilterTripId] = useState<number | null>(null);
 	const mapViewRef = useRef<MapViewHandle>(null);
 	const [summary, setSummary] = useState<SummaryState | null>(null);
+	const geolocation = useGeolocation();
+	const userLocation = geolocation.state.status === "located" ? geolocation.state.location : null;
+	const nearbyPlace = useMemo(
+		() => (userLocation ? findNearbyPlace(places, userLocation) : null),
+		[places, userLocation],
+	);
+
+	// El mapa es un sistema externo a React: se le ordena volar a tu posición cuando llega
+	useEffect(() => {
+		if (userLocation) {
+			mapViewRef.current?.showUserLocation(userLocation);
+		}
+	}, [userLocation]);
 
 	// Años con alguna visita, de menor a mayor (los de la línea de tiempo)
 	const years = useMemo(
@@ -76,7 +95,10 @@ function App(): JSX.Element {
 	const handleMapClick = useCallback((latitude: number, longitude: number) => {
 		setPanel((current) => {
 			// Con el alta abierta, un nuevo clic solo mueve las coordenadas
-			if (current.mode === "closed" || current.mode === "create") {
+			if (current.mode === "create") {
+				return { ...current, latitude, longitude };
+			}
+			if (current.mode === "closed") {
 				return { mode: "create", latitude, longitude };
 			}
 			// La importación no se cierra con un clic suelto: se perdería la revisión
@@ -89,6 +111,21 @@ function App(): JSX.Element {
 	}, []);
 
 	const closePanel = (): void => setPanel(CLOSED_PANEL);
+
+	// Desde la tarjeta de ubicación: el punto azul se retira y su sitio lo ocupa el alta
+	function addPlaceAtLocation(): void {
+		if (!userLocation) {
+			return;
+		}
+		const { latitude, longitude } = userLocation;
+		geolocation.reset();
+		setPanel({ mode: "create", latitude, longitude, fromLocation: true });
+	}
+
+	function addVisitAtLocation(placeId: number): void {
+		geolocation.reset();
+		setPanel({ mode: "view", placeId, startWithNewVisit: true });
+	}
 
 	// Filtra por el viaje y encuadra sus lugares (null = volver a ver todos)
 	function selectTrip(tripId: number | null): void {
@@ -114,6 +151,10 @@ function App(): JSX.Element {
 
 	const selectedPlaceId = panel.mode === "view" || panel.mode === "edit" ? panel.placeId : null;
 	const selectedPlace = places.find((place) => place.id === selectedPlaceId) ?? null;
+	const { state: locationState } = geolocation;
+	const showLocationCard =
+		panel.mode === "closed" &&
+		(locationState.status === "located" || locationState.status === "error");
 
 	return (
 		<>
@@ -133,8 +174,32 @@ function App(): JSX.Element {
 				<YearTimeline
 					years={years}
 					timeline={{ ...timeline, select: selectYear, play: playTimeline }}
-					hidden={panel.mode !== "closed"}
+					hidden={panel.mode !== "closed" || showLocationCard}
 					onShowSummary={(year) => setSummary({ year })}
+				/>
+			)}
+			<LocateButton
+				hidden={panel.mode !== "closed" || showLocationCard}
+				raised={years.length > 0}
+				locating={locationState.status === "locating"}
+				onClick={geolocation.locate}
+			/>
+			{showLocationCard && locationState.status === "located" && (
+				<LocationCard
+					kind="located"
+					location={locationState.location}
+					nearby={nearbyPlace}
+					onAddPlace={addPlaceAtLocation}
+					onAddVisit={addVisitAtLocation}
+					onClose={geolocation.reset}
+				/>
+			)}
+			{showLocationCard && locationState.status === "error" && (
+				<LocationCard
+					kind="error"
+					reason={locationState.reason}
+					onRetry={geolocation.locate}
+					onClose={geolocation.reset}
 				/>
 			)}
 			<MapView
@@ -143,6 +208,7 @@ function App(): JSX.Element {
 				filter={mapFilter}
 				selectedPlaceId={selectedPlaceId}
 				draftLocation={panel.mode === "create" ? panel : null}
+				userLocation={userLocation}
 				onPinClick={openPlace}
 				onMapClick={handleMapClick}
 				ref={mapViewRef}
@@ -152,6 +218,7 @@ function App(): JSX.Element {
 				<PlacePanel
 					key={selectedPlace.id}
 					place={selectedPlace}
+					startWithNewVisit={panel.startWithNewVisit}
 					onClose={closePanel}
 					onEdit={() => setPanel({ mode: "edit", placeId: selectedPlace.id })}
 					onDeleted={closePanel}
@@ -175,7 +242,9 @@ function App(): JSX.Element {
 					latitude={panel.latitude}
 					longitude={panel.longitude}
 					onCancel={closePanel}
-					onSaved={openPlace}
+					onSaved={(placeId) =>
+						setPanel({ mode: "view", placeId, startWithNewVisit: panel.fromLocation })
+					}
 				/>
 			)}
 
