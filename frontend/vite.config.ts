@@ -26,12 +26,16 @@ function backendUrl(mode: string): string {
 export default defineConfig(({ mode }) => ({
 	plugins: [react()],
 	server: {
-		proxy: {
-			"/api": {
-				target: backendUrl(mode),
-				// Cambia la cabecera Host al del destino: Tailscale Funnel la necesita para enrutar
-				changeOrigin: true,
-			},
-		},
+		// /webauthn y /login/webauthn: las rutas de passkeys de Spring Security (fuera de /api)
+		proxy: Object.fromEntries(
+			["/api", "/webauthn", "/login/webauthn"].map((path) => [
+				path,
+				{
+					target: backendUrl(mode),
+					// Cambia la cabecera Host al del destino: Tailscale Funnel la necesita para enrutar
+					changeOrigin: true,
+				},
+			]),
+		),
 	},
 }));

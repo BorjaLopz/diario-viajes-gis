@@ -145,6 +145,41 @@
 	cursor: default;
 }
 
+/* Entrar de la otra forma (huella o contraseña, según cuál vaya primero) */
+.secondary {
+	height: 2.75rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.secondary:hover:not(:disabled) {
+	background: var(--hover);
+}
+
+.secondary:active:not(:disabled) {
+	transform: scale(0.98);
+}
+
+.secondary:disabled {
+	opacity: 0.7;
+	cursor: default;
+}
+
+.divider {
+	margin: 0;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+	text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.card {
 		animation: none;

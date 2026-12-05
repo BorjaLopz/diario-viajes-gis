@@ -13,6 +13,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  session:
+    jdbc:
+      # Las tablas las crea Flyway (V8), no Spring Session
+      initialize-schema: never
   servlet:
     multipart:
       max-file-size: 25MB
@@ -21,7 +25,8 @@ spring:
 server:
   servlet:
     session:
-      # Uso personal desde el móvil: la sesión dura 30 días (se pierde si se reinicia el backend)
+      # Uso personal desde el móvil: la sesión dura 30 días. Se guarda en PostgreSQL (Spring Session
+      # JDBC), así que sobrevive a los reinicios del backend
       timeout: 30d
       cookie:
         http-only: true
@@ -33,3 +38,7 @@ app:
   auth:
     username: ${APP_USERNAME}
     password: ${APP_PASSWORD}
+    # Passkeys: dominio y origen de la web. En desarrollo, el front de Vite (ver application-dev.yaml)
+    passkeys:
+      rp-id: ${PASSKEY_RP_ID}
+      allowed-origins: ${PASSKEY_ALLOWED_ORIGINS}

@@ -9,3 +9,8 @@ logging:
 app:
   photos:
     dir: ../uploads/photos
+  # El front de "npm run dev" (passkeys registradas aquí solo valen para localhost)
+  auth:
+    passkeys:
+      rp-id: localhost
+      allowed-origins: http://localhost:5173

@@ -1,3 +1,4 @@
+import type { DatePrecision } from "./visit";
 import type { MarkerShape } from "./trip";
 
 export interface CountryCount {
@@ -34,10 +35,15 @@ export interface RatedVisit {
 	visitDate: string;
 }
 
+// Una parada de la ruta, con la fecha de la visita con la que empieza
 export interface RoutePoint {
 	placeId: number;
+	name: string;
+	countryCode: string | null;
 	latitude: number;
 	longitude: number;
+	visitDate: string;
+	datePrecision: DatePrecision;
 }
 
 // Resumen de un año (o de todo el diario si year es null). Espejo de StatsResponse

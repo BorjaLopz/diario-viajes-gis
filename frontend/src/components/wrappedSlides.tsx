@@ -148,8 +148,8 @@ export function buildSlides(stats: Stats, home: Home | null): WrappedSlide[] {
 				<>
 					<p className={styles.kicker}>Tu ruta</p>
 					<WrappedRoute route={stats.route} />
-					<p className={styles.text}>
-						{NUMBER.format(stats.route.length)} paradas {period}, de la primera a la última.
+					<p className={styles.footnote}>
+						{NUMBER.format(stats.route.length)} paradas {period}
 					</p>
 				</>
 			),

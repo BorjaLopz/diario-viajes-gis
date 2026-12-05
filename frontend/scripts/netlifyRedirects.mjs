@@ -13,5 +13,14 @@ if (!backendUrl || !backendUrl.startsWith("https://")) {
 }
 
 // 200 = proxy (la URL del navegador no cambia); "!" = aunque exista un archivo con esa ruta
-writeFileSync("dist/_redirects", `/api/*  ${backendUrl}/api/:splat  200!\n`);
+// Las rutas de passkeys de Spring Security (/webauthn/* y /login/webauthn) van fuera de /api
+writeFileSync(
+	"dist/_redirects",
+	[
+		`/api/*  ${backendUrl}/api/:splat  200!`,
+		`/webauthn/*  ${backendUrl}/webauthn/:splat  200!`,
+		`/login/webauthn  ${backendUrl}/login/webauthn  200!`,
+		"",
+	].join("\n"),
+);
 console.log(`Proxy /api/* -> ${backendUrl}/api/`);

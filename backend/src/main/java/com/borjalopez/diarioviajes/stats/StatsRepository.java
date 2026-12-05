@@ -270,7 +270,9 @@ class StatsRepository {
 	// ST_Y es la latitud y ST_X la longitud
 	List<RoutePoint> routePoints(Integer year) {
 		return jdbcClient.sql("""
-				SELECT p.id AS place_id, ST_Y(p.geom) AS latitude, ST_X(p.geom) AS longitude
+				SELECT p.id AS place_id, p.name, p.country_code,
+				       ST_Y(p.geom) AS latitude, ST_X(p.geom) AS longitude,
+				       v.visit_date, v.date_precision
 				FROM visit v
 				JOIN place p ON p.id = v.place_id
 				WHERE """ + IN_PERIOD + """

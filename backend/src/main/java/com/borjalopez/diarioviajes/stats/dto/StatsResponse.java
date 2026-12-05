@@ -52,6 +52,8 @@ public record StatsResponse(
 	public record RatedVisit(Long placeId, String name, short rating, LocalDate visitDate) {
 	}
 
-	public record RoutePoint(Long placeId, double latitude, double longitude) {
+	// visitDate y datePrecision: la visita con la que empieza la parada (para "JUN 2026 · México")
+	public record RoutePoint(Long placeId, String name, String countryCode, double latitude,
+			double longitude, LocalDate visitDate, String datePrecision) {
 	}
 }

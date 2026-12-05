@@ -594,9 +594,18 @@
 
 /* Ruta: la línea se dibuja sola (pathLength=1: el trazo entero mide 1) y las paradas
    aparecen cuando la línea ya ha pasado */
+.routeWrap {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1rem;
+	width: 100%;
+	min-height: 0;
+}
+
 .route {
 	width: 100%;
-	max-height: 60%;
+	max-height: 42dvh;
 	overflow: visible;
 }
 
@@ -608,7 +617,8 @@
 	stroke-linejoin: round;
 	stroke-dasharray: 1;
 	stroke-dashoffset: 1;
-	animation: drawRoute 3.2s var(--ease-out) 300ms forwards;
+	/* Lineal: las etiquetas de los tramos aparecen calculando por dónde va la línea */
+	animation: drawRoute 3.2s linear 300ms forwards;
 }
 
 @keyframes drawRoute {
@@ -647,6 +657,78 @@
 	}
 }
 
+/* Tramos: número en el dibujo y leyenda debajo; aparecen cuando la línea llega
+   (--reveal-delay lo calcula WrappedRoute) */
+.routeMarker,
+.routeLegend li {
+	opacity: 0;
+	animation: stopIn 300ms var(--ease-out) var(--reveal-delay, 0ms) forwards;
+}
+
+.routeMarker circle {
+	fill: var(--yellow);
+	stroke: var(--tone-bg);
+	stroke-width: 1.5;
+}
+
+.routeMarker text {
+	fill: var(--ink);
+	font-size: 8px;
+	font-weight: 800;
+	text-anchor: middle;
+}
+
+.routeLegend {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	width: 100%;
+	max-width: 18rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.routeLegend li {
+	display: flex;
+	align-items: baseline;
+	gap: 0.625rem;
+	min-width: 0;
+}
+
+.routeNumber {
+	flex-shrink: 0;
+	display: grid;
+	place-items: center;
+	align-self: center;
+	width: 1.25rem;
+	height: 1.25rem;
+	border-radius: 50%;
+	background: var(--yellow);
+	color: var(--ink);
+	font-size: 0.6875rem;
+	font-weight: 800;
+}
+
+.routeDate {
+	flex-shrink: 0;
+	width: 4.75rem;
+	color: var(--tone-accent);
+	font-size: var(--text-sm);
+	font-stretch: var(--stretch-stamp);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.routePlace {
+	overflow: hidden;
+	color: var(--tone-ink);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.routeLine {
 		stroke-dashoffset: 0;
@@ -654,7 +736,9 @@
 	}
 
 	.routeStop,
-	.routeEnd {
+	.routeEnd,
+	.routeMarker,
+	.routeLegend li {
 		opacity: 1;
 		animation: none;
 	}

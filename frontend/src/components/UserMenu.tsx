@@ -1,8 +1,10 @@
 import { useCallback, useId, useRef, useState } from "react";
 import type { JSX } from "react";
+import { isPasskeySupported } from "../api/passkeys";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useLogout } from "../hooks/useLogout";
+import { useRegisterPasskey } from "../hooks/usePasskeys";
 import styles from "./UserMenu.module.css";
 
 interface UserMenuProps {
@@ -17,6 +19,7 @@ function UserMenu({ onImport, onEditTrips }: UserMenuProps): JSX.Element {
 	const menuId = useId();
 	const { data: user } = useCurrentUser();
 	const logoutMutation = useLogout();
+	const passkeyMutation = useRegisterPasskey();
 	const initial = user?.username.charAt(0).toUpperCase() ?? "";
 
 	// Escape cierra y devuelve el foco al botón. Pulsar fuera lo resuelve el fondo (abajo)
@@ -55,6 +58,28 @@ function UserMenu({ onImport, onEditTrips }: UserMenuProps): JSX.Element {
 					<button type="button" className={styles.item} onClick={() => runAndClose(onEditTrips)}>
 						Editar viajes
 					</button>
+					{/* El menú se queda abierto: el resultado se ve aquí mismo */}
+					{isPasskeySupported() && (
+						<button
+							type="button"
+							className={styles.item}
+							disabled={passkeyMutation.isPending || passkeyMutation.isSuccess}
+							onClick={() => passkeyMutation.mutate()}
+						>
+							{passkeyMutation.isPending
+								? "Activando huella..."
+								: passkeyMutation.isSuccess
+									? "Huella activada ✓"
+									: "Entrar con huella en este dispositivo"}
+						</button>
+					)}
+					{passkeyMutation.isError && (
+						<p className={styles.status} role="alert">
+							{passkeyMutation.error.name === "PasskeyError"
+								? passkeyMutation.error.message
+								: "No se ha podido activar la huella."}
+						</p>
+					)}
 					<button
 						type="button"
 						className={`${styles.item} ${styles.logout}`}
