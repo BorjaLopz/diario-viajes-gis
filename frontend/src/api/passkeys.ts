@@ -84,10 +84,11 @@ function browserError(error: unknown, action: "register" | "login"): Error {
 			return new PasskeyError("La huella ya está activada en este dispositivo.");
 		}
 		if (error.name === "NotAllowedError" || error.name === "AbortError") {
+			// El detalle del navegador ayuda a saber si fue cancelar, no tener passkey o un bloqueo
 			return new PasskeyError(
-				action === "login"
+				(action === "login"
 					? "No se ha podido usar la huella. Si no la has activado en este dispositivo, entra con la contraseña."
-					: "Se ha cancelado la activación.",
+					: "Se ha cancelado la activación.") + ` (${error.name}: ${error.message})`,
 			);
 		}
 	}
@@ -138,20 +139,31 @@ export async function registerPasskey(): Promise<void> {
 	}
 }
 
-// Entrar con la huella. Si va bien, el backend deja la sesión iniciada en la cookie
-export async function loginWithPasskey(): Promise<void> {
+/*
+ * Opciones para entrar (con el reto que el backend guarda en la sesión). Se piden por adelantado,
+ * al abrir el login: los navegadores del móvil solo dejan pedir la huella justo después de un
+ * toque, y esperar antes la ida y vuelta al backend puede hacer que la rechacen.
+ */
+export async function fetchPasskeyLoginOptions(): Promise<PublicKeyCredentialRequestOptions> {
 	const options = await apiRequest<RequestOptionsJson>("/webauthn/authenticate/options", {
 		method: "POST",
 	});
+	return {
+		...options,
+		challenge: fromBase64Url(options.challenge),
+		allowCredentials: decodeDescriptors(options.allowCredentials),
+	};
+}
+
+// Entrar con la huella. Si va bien, el backend deja la sesión iniciada en la cookie.
+// Sin opciones preparadas, se piden ahora (puede fallar en algunos móviles, ver arriba)
+export async function loginWithPasskey(
+	prepared?: PublicKeyCredentialRequestOptions,
+): Promise<void> {
+	const options = prepared ?? (await fetchPasskeyLoginOptions());
 	let credential: PublicKeyCredential;
 	try {
-		credential = (await navigator.credentials.get({
-			publicKey: {
-				...options,
-				challenge: fromBase64Url(options.challenge),
-				allowCredentials: decodeDescriptors(options.allowCredentials),
-			},
-		})) as PublicKeyCredential;
+		credential = (await navigator.credentials.get({ publicKey: options })) as PublicKeyCredential;
 	} catch (error) {
 		throw browserError(error, "login");
 	}

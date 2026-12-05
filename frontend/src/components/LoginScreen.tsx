@@ -3,7 +3,7 @@ import type { FormEvent, JSX } from "react";
 import { ApiError } from "../api/client";
 import { isPasskeySupported, PasskeyError } from "../api/passkeys";
 import { useLogin } from "../hooks/useLogin";
-import { hasPasskeyHint, usePasskeyLogin } from "../hooks/usePasskeys";
+import { hasPasskeyHint, usePasskeyLogin, usePasskeyLoginOptions } from "../hooks/usePasskeys";
 import styles from "./LoginScreen.module.css";
 
 function errorMessage(error: Error): string {
@@ -23,6 +23,7 @@ function LoginScreen(): JSX.Element {
 	const [password, setPassword] = useState("");
 	const loginMutation = useLogin();
 	const passkeyMutation = usePasskeyLogin();
+	const { data: passkeyOptions } = usePasskeyLoginOptions(isPasskeySupported());
 	// Si este navegador ya activó la huella, va primero (y la contraseña queda de respaldo)
 	const [passkeyFirst] = useState(() => isPasskeySupported() && hasPasskeyHint());
 	const isPending = loginMutation.isPending || passkeyMutation.isPending;
@@ -36,7 +37,7 @@ function LoginScreen(): JSX.Element {
 
 	function handlePasskey(): void {
 		loginMutation.reset();
-		passkeyMutation.mutate();
+		passkeyMutation.mutate(passkeyOptions);
 	}
 
 	const passkeyButton = isPasskeySupported() && (
