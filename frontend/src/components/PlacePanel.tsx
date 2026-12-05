@@ -128,7 +128,9 @@ function PlacePanel({
 			{visitView.kind === "add" ? (
 				<VisitForm
 					placeId={place.id}
-					onDone={showGrid}
+					// La mutación espera al refetch: al volver, la visita nueva ya está en la lista
+					onSaved={(saved) => setVisitView({ kind: "visit", visitId: saved.id })}
+					onCancel={showGrid}
 					visit={null}
 					startWithToday={startWithNewVisit}
 				/>

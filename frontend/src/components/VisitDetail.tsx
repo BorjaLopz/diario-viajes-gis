@@ -64,7 +64,12 @@ function VisitDetail({ visit, onBack }: VisitDetailProps): JSX.Element {
 			</button>
 
 			{mode === "edit" ? (
-				<VisitForm placeId={visit.placeId} visit={visit} onDone={() => setMode("view")} />
+				<VisitForm
+					placeId={visit.placeId}
+					visit={visit}
+					onSaved={() => setMode("view")}
+					onCancel={() => setMode("view")}
+				/>
 			) : (
 				<>
 					<div className={styles.header}>

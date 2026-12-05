@@ -30,7 +30,9 @@ const RATINGS = [1, 2, 3, 4, 5];
 interface VisitFormProps {
 	placeId: number;
 	visit: Visit | null;
-	onDone: () => void;
+	// Recibe la visita guardada: tras un alta, la ficha la abre para añadir fotos sin más pasos
+	onSaved: (visit: Visit) => void;
+	onCancel: () => void;
 	// Alta "en el sitio" (desde Ubicarme): la fecha viene rellena con hoy
 	startWithToday?: boolean;
 }
@@ -44,7 +46,8 @@ function initialDateValue(visit: Visit | null, startWithToday: boolean): string 
 
 function VisitForm({
 	placeId,
-	onDone,
+	onSaved,
+	onCancel,
 	visit,
 	startWithToday = false,
 }: VisitFormProps): JSX.Element {
@@ -70,7 +73,7 @@ function VisitForm({
 			rating: rating === "" ? null : Number(rating),
 			notes: trimmedNotes === "" ? null : trimmedNotes,
 		};
-		saveVisitMutation.mutate(request, { onSuccess: onDone });
+		saveVisitMutation.mutate(request, { onSuccess: onSaved });
 	}
 
 	return (
@@ -122,7 +125,7 @@ function VisitForm({
 			{saveVisitMutation.error && <p className={styles.error}>{saveVisitMutation.error.message}</p>}
 
 			<div className={styles.actions}>
-				<button type="button" onClick={onDone}>
+				<button type="button" onClick={onCancel}>
 					Cancelar
 				</button>
 				<button type="submit" disabled={saveVisitMutation.isPending}>
