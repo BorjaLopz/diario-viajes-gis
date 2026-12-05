@@ -1,7 +1,7 @@
-/* Abajo y centrada, en el sitio de la línea de tiempo (que se oculta mientras se ve la tarjeta) */
+/* Sobre el dock, en el sitio de la línea de tiempo (que se oculta mientras se ve la tarjeta) */
 .card {
 	position: absolute;
-	bottom: 1.5rem;
+	bottom: var(--timeline-bottom);
 	left: 50%;
 	z-index: 2;
 	box-sizing: border-box;
@@ -126,10 +126,9 @@
 	transform: scale(0.98);
 }
 
-/* En el móvil ocupa el ancho de la línea de tiempo, a su misma altura */
+/* En el móvil, de lado a lado como el dock */
 @media (max-width: 640px) {
 	.card {
-		bottom: calc(3.25rem + env(safe-area-inset-bottom));
 		width: calc(100% - 1.5rem);
 	}
 }

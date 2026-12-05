@@ -1,8 +1,8 @@
-/* Abajo a la derecha, por encima del botón de atribución del mapa */
+/* Abajo a la derecha, a la altura de la línea de tiempo (junto al dock en escritorio) */
 .button {
 	position: absolute;
 	right: 0.75rem;
-	bottom: 2.5rem;
+	bottom: var(--timeline-bottom);
 	z-index: 2;
 	display: grid;
 	place-items: center;
@@ -66,13 +66,9 @@
 	}
 }
 
-/* En el móvil, por encima de la línea de tiempo cuando la hay (que ya está sobre la atribución) */
+/* En el móvil la línea de tiempo ocupa todo el ancho: el botón se coloca encima de ella */
 @media (max-width: 640px) {
-	.button {
-		bottom: calc(3.25rem + env(safe-area-inset-bottom));
-	}
-
 	.button[data-raised="true"] {
-		bottom: calc(7rem + env(safe-area-inset-bottom));
+		bottom: calc(var(--timeline-bottom) + var(--timeline-height) + 0.5rem);
 	}
 }

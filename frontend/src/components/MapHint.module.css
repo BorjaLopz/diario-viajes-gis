@@ -1,0 +1,55 @@
+/* En el sitio de la línea de tiempo (que se oculta mientras tanto) */
+.hint {
+	position: absolute;
+	bottom: var(--timeline-bottom);
+	left: 50%;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	box-sizing: border-box;
+	/* Al ancho del texto: centrado con translate, sin esto se encogería a la mitad del mapa */
+	width: max-content;
+	max-width: calc(100% - 1.5rem);
+	min-height: var(--timeline-height);
+	padding: 0.375rem 0.375rem 0.375rem 1rem;
+	border: 1px solid var(--yellow);
+	border-radius: var(--radius-lg);
+	background: var(--mount-raised);
+	box-shadow: var(--shadow-float);
+	font-size: var(--text-sm);
+	font-weight: 600;
+	transform: translateX(-50%);
+	animation: rise 220ms var(--ease-out);
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) translateY(0.5rem);
+	}
+}
+
+.cancel {
+	flex-shrink: 0;
+	height: 2.5rem;
+	padding: 0 0.875rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--hover);
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.cancel:hover {
+	background: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hint {
+		animation: none;
+	}
+}

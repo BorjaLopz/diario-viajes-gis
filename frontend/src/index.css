@@ -36,10 +36,17 @@
 	--radius-sm: 0.375rem;
 	--radius-md: 0.625rem;
 	--radius-lg: 1rem;
+	--radius-pill: 999px;
 	--shadow-float: 0 1px 2px rgb(22 22 26 / 8%), 0 8px 24px rgb(22 22 26 / 14%);
 	--shadow-sheet: 0 2px 4px rgb(22 22 26 / 6%), 0 16px 48px rgb(22 22 26 / 22%);
 
 	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+	/* Pila de controles de abajo: dock, y encima la línea de tiempo (o la tarjeta de ubicación) */
+	--dock-bottom: 1.5rem;
+	--dock-height: 4rem;
+	--timeline-bottom: calc(var(--dock-bottom) + var(--dock-height) + 0.5rem);
+	--timeline-height: 3.25rem;
 
 	color-scheme: light;
 	accent-color: var(--ink);
@@ -168,6 +175,13 @@ body {
 }
 
 /* En pantallas táctiles se hace zoom con los dedos: los botones solo estorban */
+/* En el móvil el dock va por encima de la atribución del mapa (abajo a la derecha) */
+@media (max-width: 640px) {
+	:root {
+		--dock-bottom: calc(1.625rem + env(safe-area-inset-bottom));
+	}
+}
+
 @media (pointer: coarse) {
 	.map .ol-zoom {
 		display: none;

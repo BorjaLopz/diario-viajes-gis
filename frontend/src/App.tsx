@@ -3,11 +3,13 @@ import type { JSX } from "react";
 import ImportPanel from "./components/ImportPanel";
 import LocateButton from "./components/LocateButton";
 import LocationCard from "./components/LocationCard";
-import MapActions from "./components/MapActions";
+import MapDock from "./components/MapDock";
+import MapHeader from "./components/MapHeader";
+import MapHint from "./components/MapHint";
 import MapView from "./components/MapView";
 import PlaceForm from "./components/PlaceForm";
 import PlacePanel from "./components/PlacePanel";
-import TripLegend from "./components/TripLegend";
+import TripChips from "./components/TripChips";
 import TripsPanel from "./components/TripsPanel";
 import Wrapped from "./components/Wrapped";
 import YearTimeline from "./components/YearTimeline";
@@ -19,7 +21,6 @@ import { usePlaces } from "./hooks/usePlaces";
 import { useTrips } from "./hooks/useTrips";
 import type { Place } from "./types/place";
 import type { Trip } from "./types/trip";
-import SearchBox from "./components/SearchBox";
 import type { MapViewHandle } from "./components/MapView";
 
 type PanelState =
@@ -49,6 +50,8 @@ function App(): JSX.Element {
 	const [filterTripId, setFilterTripId] = useState<number | null>(null);
 	const mapViewRef = useRef<MapViewHandle>(null);
 	const [summary, setSummary] = useState<SummaryState | null>(null);
+	// "+" → "Tocar en el mapa": se muestra el aviso hasta que se toca el mapa o se cancela
+	const [isPickingPlace, setIsPickingPlace] = useState(false);
 	const geolocation = useGeolocation();
 	const userLocation = geolocation.state.status === "located" ? geolocation.state.location : null;
 	const nearbyPlace = useMemo(
@@ -93,6 +96,7 @@ function App(): JSX.Element {
 	}, []);
 
 	const handleMapClick = useCallback((latitude: number, longitude: number) => {
+		setIsPickingPlace(false);
 		setPanel((current) => {
 			// Con el alta abierta, un nuevo clic solo mueve las coordenadas
 			if (current.mode === "create") {
@@ -155,35 +159,61 @@ function App(): JSX.Element {
 	const showLocationCard =
 		panel.mode === "closed" &&
 		(locationState.status === "located" || locationState.status === "error");
+	const showPickHint = isPickingPlace && panel.mode === "closed";
+	// La línea de tiempo cede su sitio a la tarjeta de ubicación y al aviso
+	const bottomBusy = panel.mode !== "closed" || showLocationCard || showPickHint;
 
 	return (
 		<>
 			{error && <div className="map-error">{error.message}</div>}
-			<SearchBox onSelect={(result) => mapViewRef.current?.flyTo(result)} />
-			{trips.length > 0 && (
-				<TripLegend
-					trips={trips}
-					placeCountByTrip={placeCountByTrip}
-					activeTripId={activeTripId}
-					onSelect={selectTrip}
-					onEdit={() => setPanel({ mode: "trips" })}
-				/>
-			)}
-			<MapActions hidden={panel.mode !== "closed"} onImport={() => setPanel({ mode: "import" })} />
+			<MapHeader
+				onSelectResult={(result) => mapViewRef.current?.flyTo(result)}
+				onImport={() => setPanel({ mode: "import" })}
+				onEditTrips={() => setPanel({ mode: "trips" })}
+			>
+				{trips.length > 0 && (
+					<TripChips
+						trips={trips}
+						placeCount={places.length}
+						activeTripId={activeTripId}
+						onSelect={selectTrip}
+					/>
+				)}
+			</MapHeader>
 			{years.length > 0 && (
 				<YearTimeline
 					years={years}
 					timeline={{ ...timeline, select: selectYear, play: playTimeline }}
-					hidden={panel.mode !== "closed" || showLocationCard}
-					onShowSummary={(year) => setSummary({ year })}
+					hidden={bottomBusy}
 				/>
 			)}
 			<LocateButton
-				hidden={panel.mode !== "closed" || showLocationCard}
+				hidden={bottomBusy}
 				raised={years.length > 0}
 				locating={locationState.status === "locating"}
 				onClick={geolocation.locate}
 			/>
+			<MapDock
+				hidden={panel.mode !== "closed"}
+				onTrips={() => setPanel({ mode: "trips" })}
+				onAddHere={() => {
+					setIsPickingPlace(false);
+					geolocation.locate();
+				}}
+				onAddOnMap={() => {
+					geolocation.reset();
+					setIsPickingPlace(true);
+				}}
+				summaryDisabled={years.length === 0}
+				summaryYear={timeline.year}
+				onSummary={() => setSummary({ year: timeline.year })}
+			/>
+			{showPickHint && (
+				<MapHint
+					text="Toca el mapa donde quieras el lugar"
+					onCancel={() => setIsPickingPlace(false)}
+				/>
+			)}
 			{showLocationCard && locationState.status === "located" && (
 				<LocationCard
 					kind="located"

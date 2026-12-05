@@ -1,0 +1,72 @@
+import { useCallback, useId, useRef, useState } from "react";
+import type { JSX } from "react";
+import { useCurrentUser } from "../hooks/useCurrentUser";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useLogout } from "../hooks/useLogout";
+import styles from "./UserMenu.module.css";
+
+interface UserMenuProps {
+	onImport: () => void;
+	onEditTrips: () => void;
+}
+
+// Botón redondo con la inicial del usuario; abre las acciones que no son del día a día
+function UserMenu({ onImport, onEditTrips }: UserMenuProps): JSX.Element {
+	const [isOpen, setIsOpen] = useState(false);
+	const buttonRef = useRef<HTMLButtonElement>(null);
+	const menuId = useId();
+	const { data: user } = useCurrentUser();
+	const logoutMutation = useLogout();
+	const initial = user?.username.charAt(0).toUpperCase() ?? "";
+
+	// Escape cierra y devuelve el foco al botón. Pulsar fuera lo resuelve el fondo (abajo)
+	const closeMenu = useCallback(() => {
+		setIsOpen(false);
+		buttonRef.current?.focus();
+	}, []);
+	useEscapeKey(isOpen, closeMenu);
+
+	function runAndClose(action: () => void): void {
+		setIsOpen(false);
+		action();
+	}
+
+	return (
+		<div className={styles.container}>
+			<button
+				type="button"
+				ref={buttonRef}
+				className={styles.avatar}
+				aria-label="Menú"
+				aria-expanded={isOpen}
+				aria-controls={menuId}
+				onClick={() => setIsOpen((open) => !open)}
+			>
+				{initial}
+			</button>
+
+			{/* Fondo invisible: el toque que cierra el menú no llega al mapa (no abre un alta) */}
+			{isOpen && <div className={styles.backdrop} onClick={() => setIsOpen(false)} />}
+			{isOpen && (
+				<div className={styles.menu} id={menuId}>
+					<button type="button" className={styles.item} onClick={() => runAndClose(onImport)}>
+						Importar viajes
+					</button>
+					<button type="button" className={styles.item} onClick={() => runAndClose(onEditTrips)}>
+						Editar viajes
+					</button>
+					<button
+						type="button"
+						className={`${styles.item} ${styles.logout}`}
+						disabled={logoutMutation.isPending}
+						onClick={() => logoutMutation.mutate()}
+					>
+						Cerrar sesión
+					</button>
+				</div>
+			)}
+		</div>
+	);
+}
+
+export default UserMenu;

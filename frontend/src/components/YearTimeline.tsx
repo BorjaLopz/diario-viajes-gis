@@ -6,13 +6,12 @@ import styles from "./YearTimeline.module.css";
 interface YearTimelineProps {
 	years: number[];
 	timeline: YearTimelineState;
-	// Con un panel abierto se desvanece, como los botones de arriba
+	// Con un panel abierto se desvanece, como el dock
 	hidden: boolean;
-	onShowSummary: (year: number | null) => void;
 }
 
-// Línea de tiempo abajo: filtra por año, reproduce los años en orden y abre el resumen
-function YearTimeline({ years, timeline, hidden, onShowSummary }: YearTimelineProps): JSX.Element {
+// Línea de tiempo sobre el dock: filtra por año y reproduce los años en orden
+function YearTimeline({ years, timeline, hidden }: YearTimelineProps): JSX.Element {
 	const activeRef = useRef<HTMLButtonElement>(null);
 	const { year, playing } = timeline;
 
@@ -69,12 +68,6 @@ function YearTimeline({ years, timeline, hidden, onShowSummary }: YearTimelinePr
 					</li>
 				))}
 			</ol>
-
-			<button type="button" className={styles.summary} onClick={() => onShowSummary(year)}>
-				Resumen
-				{/* En el móvil solo "Resumen": el año ya se ve marcado en la línea */}
-				<span className={styles.summaryDetail}> {year === null ? "de todo" : `de ${year}`}</span>
-			</button>
 		</nav>
 	);
 }

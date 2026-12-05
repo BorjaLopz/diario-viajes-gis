@@ -1,0 +1,187 @@
+/*
+ * Barra oscura abajo, centrada; en el móvil de lado a lado. Se centra con márgenes y no con
+ * transform: un transform haría que el fondo fixed del menú se midiera respecto al dock.
+ */
+.dock {
+	position: absolute;
+	right: 0;
+	bottom: var(--dock-bottom);
+	left: 0;
+	z-index: 2;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	box-sizing: border-box;
+	width: min(22rem, calc(100% - 1.5rem));
+	height: var(--dock-height);
+	padding: 0 0.5rem;
+	border-radius: var(--radius-lg);
+	background: var(--ink);
+	box-shadow: var(--shadow-float);
+	margin-inline: auto;
+	color: var(--mount-raised);
+	transition:
+		opacity 150ms var(--ease-out),
+		visibility 150ms;
+}
+
+.dock[data-hidden="true"] {
+	visibility: hidden;
+	opacity: 0;
+}
+
+.side {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.125rem;
+	height: 3.25rem;
+	border: none;
+	border-radius: var(--radius-md);
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: var(--text-xs);
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 150ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.side:hover:not(:disabled) {
+	background: rgb(255 255 255 / 8%);
+}
+
+.side:active:not(:disabled) {
+	transform: scale(0.96);
+}
+
+.side:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* Año del resumen, estampado en amarillo junto a la etiqueta */
+.stamp {
+	margin-left: 0.3125rem;
+	color: var(--yellow);
+	font-stretch: var(--stretch-stamp);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+/* Sin position: el menú se centra respecto al dock (que sí la tiene) */
+.addWrap {
+	display: grid;
+	place-items: center;
+	padding: 0 0.75rem;
+}
+
+.add {
+	display: grid;
+	place-items: center;
+	width: 3.25rem;
+	height: 3.25rem;
+	border: none;
+	border-radius: 50%;
+	background: var(--yellow);
+	color: var(--ink);
+	cursor: pointer;
+	transition:
+		transform 160ms var(--ease-out),
+		background-color 150ms var(--ease-out);
+}
+
+.add:hover {
+	background: #e0a800;
+}
+
+.add:active {
+	transform: scale(0.94);
+}
+
+/* Abierto: la cruz gira a aspa, "cerrar" sin cambiar de icono */
+.add[aria-expanded="true"] svg {
+	transform: rotate(45deg);
+}
+
+.add svg {
+	transition: transform 200ms var(--ease-out);
+}
+
+.backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 2;
+}
+
+.menu {
+	position: absolute;
+	bottom: calc(100% + 0.5rem);
+	left: 50%;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	width: min(16rem, 100%);
+	padding: 0.375rem;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: var(--mount-raised);
+	box-shadow: var(--shadow-sheet);
+	color: var(--ink);
+	transform: translateX(-50%);
+	transform-origin: bottom center;
+	animation: menuIn 160ms var(--ease-out);
+}
+
+@keyframes menuIn {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) translateY(0.375rem) scale(0.96);
+	}
+}
+
+.item {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	padding: 0.625rem 0.75rem;
+	border: none;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.item:hover,
+.item:focus-visible {
+	outline: none;
+	background: var(--hover);
+}
+
+.itemTitle {
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.itemDetail {
+	color: var(--ink-2);
+	font-size: var(--text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.menu {
+		animation: none;
+	}
+
+	.add svg {
+		transition: none;
+	}
+}
