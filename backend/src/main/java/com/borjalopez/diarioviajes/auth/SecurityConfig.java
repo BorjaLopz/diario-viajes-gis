@@ -2,6 +2,8 @@ package com.borjalopez.diarioviajes.auth;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,11 +22,16 @@ import org.springframework.security.web.authentication.session.ChangeSessionIdAu
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialDescriptor;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialRpEntity;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
 import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
+import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
+import org.springframework.security.web.webauthn.management.Webauthn4JRelyingPartyOperations;
 
 import jakarta.servlet.DispatcherType;
 
@@ -50,8 +57,7 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http,
-			SecurityContextRepository securityContextRepository, PasskeyProperties passkeys)
-			throws Exception {
+			SecurityContextRepository securityContextRepository) throws Exception {
 		http
 				.authorizeHttpRequests(auth -> auth
 						// Las respuestas de error internas de Spring no deben pedir sesión otra vez
@@ -68,12 +74,10 @@ public class SecurityConfig {
 						.deleteCookies("SESSION")
 						.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
 				// Ni formulario de login de Spring ni Basic: el login es nuestro endpoint JSON
-				// Los filtros de WebAuthn responden ellos mismos a sus rutas. Sin la página de
-				// registro de Spring: se activa desde el menú de la app
+				// Los filtros de WebAuthn responden ellos mismos a sus rutas. Dominio y orígenes
+				// van en el bean relyingPartyOperations (abajo). Sin la página de registro de
+				// Spring: se activa desde el menú de la app
 				.webAuthn(webAuthn -> webAuthn
-						.rpName("Diario de viajes")
-						.rpId(passkeys.rpId())
-						.allowedOrigins(passkeys.allowedOrigins())
 						.disableDefaultRegistrationPage(true)
 						// Al entrar con passkey también cambia el id de sesión (fijación de sesión),
 						// igual que en el login con contraseña (AuthService)
@@ -119,6 +123,42 @@ public class SecurityConfig {
 	@Bean
 	UserCredentialRepository passkeyCredentialRepository(JdbcOperations jdbcOperations) {
 		return new JdbcUserCredentialRepository(jdbcOperations);
+	}
+
+	/*
+	 * Lo que hace Spring por defecto, más un ajuste: al entrar, las opciones dicen qué passkeys
+	 * valen (allowCredentials). Por defecto, sin saber aún quién entra, la lista va vacía y el
+	 * navegador solo ofrece passkeys "detectables"; en Android una passkey guardada como no
+	 * detectable no aparecía ("No hay llaves de acceso disponibles"). Con un único usuario, se
+	 * mandan siempre las suyas.
+	 */
+	@Bean
+	WebAuthnRelyingPartyOperations relyingPartyOperations(PublicKeyCredentialUserEntityRepository users,
+			UserCredentialRepository credentials, PasskeyProperties passkeys, AuthProperties auth) {
+		PublicKeyCredentialRpEntity relyingParty = PublicKeyCredentialRpEntity.builder()
+				.id(passkeys.rpId())
+				.name("Diario de viajes")
+				.build();
+		Webauthn4JRelyingPartyOperations operations = new Webauthn4JRelyingPartyOperations(users,
+				credentials, relyingParty, passkeys.allowedOrigins());
+		operations.setCustomizeRequestOptions(options -> options
+				.allowCredentials(ownerPasskeys(users, credentials, auth.username())));
+		return operations;
+	}
+
+	private static List<PublicKeyCredentialDescriptor> ownerPasskeys(
+			PublicKeyCredentialUserEntityRepository users, UserCredentialRepository credentials,
+			String username) {
+		PublicKeyCredentialUserEntity owner = users.findByUsername(username);
+		if (owner == null) {
+			return List.of();
+		}
+		return credentials.findByUserId(owner.getId()).stream()
+				.map(credential -> PublicKeyCredentialDescriptor.builder()
+						.id(credential.getCredentialId())
+						.transports(credential.getTransports())
+						.build())
+				.toList();
 	}
 
 	@Bean
