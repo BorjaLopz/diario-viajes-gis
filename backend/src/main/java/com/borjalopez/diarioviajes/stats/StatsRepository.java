@@ -26,8 +26,11 @@ import lombok.RequiredArgsConstructor;
 class StatsRepository {
 
 	// Las visitas previstas (fecha futura) aún no cuentan: el resumen es de lo ya vivido.
-	// Pasan a contar solas cuando llega su fecha
-	private static final String ALREADY_VISITED = "v.visit_date <= CURRENT_DATE";
+	// Pasan a contar solas cuando llega su fecha.
+	// El espacio inicial y el salto final hacen falta: los bloques """ recortan los espacios del
+	// final de cada línea, así que "WHERE """ + esto" quedaría pegado ("WHEREv.visit_date"), y
+	// lo mismo con lo que venga detrás ("CURRENT_DATEGROUP BY")
+	private static final String ALREADY_VISITED = " v.visit_date <= CURRENT_DATE\n";
 
 	// Filtro común sobre la visita "v". Los CAST hacen falta porque, si year es null,
 	// PostgreSQL no sabría de qué tipo es el parámetro
