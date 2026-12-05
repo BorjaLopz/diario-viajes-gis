@@ -31,6 +31,15 @@
 		box-shadow 150ms var(--ease-out);
 }
 
+/* Visitas de otro año que el filtrado en el mapa: apagadas, como sus chinchetas */
+.slide[data-other-year] {
+	opacity: 0.45;
+}
+
+.slide[data-other-year]:hover {
+	opacity: 1;
+}
+
 .slide:hover {
 	transform: translateY(-2px);
 	box-shadow:

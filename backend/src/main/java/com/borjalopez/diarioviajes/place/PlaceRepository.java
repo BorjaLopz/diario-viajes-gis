@@ -59,6 +59,27 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
 			""", nativeQuery = true)
 	List<PlaceTrip> findTrips(@Param("placeIds") Collection<Long> placeIds);
 
+	/*
+	 * Portada de cada lugar en cada año con fotos, mismo criterio que la portada general pero
+	 * por año: DISTINCT ON (lugar, año) se queda con la visita más reciente de ese año que tiene
+	 * fotos y, dentro de ella, su portada (la marcada o la primera de la galería).
+	 */
+	@Query(value = """
+			SELECT DISTINCT ON (c.place_id, c.year)
+			       c.place_id AS "placeId", c.year AS "year", c.photo_id AS "photoId"
+			FROM (
+			    SELECT v.place_id, v.visit_date, v.id AS visit_id,
+			           CAST(EXTRACT(YEAR FROM v.visit_date) AS integer) AS year,
+			           p.id AS photo_id, p.is_cover, p.taken_at
+			    FROM visit v
+			    JOIN photo p ON p.visit_id = v.id
+			    WHERE v.place_id IN (:placeIds)
+			) c
+			ORDER BY c.place_id, c.year, c.visit_date DESC, c.visit_id DESC,
+			         c.is_cover DESC, c.taken_at ASC NULLS LAST, c.photo_id ASC
+			""", nativeQuery = true)
+	List<PlaceYearCover> findYearCovers(@Param("placeIds") Collection<Long> placeIds);
+
 	// Años en los que se visitó cada lugar, de menor a mayor (para filtrar el mapa por año)
 	@Query(value = """
 			SELECT DISTINCT place_id AS "placeId",

@@ -2,19 +2,22 @@ import type { JSX } from "react";
 import type { Visit } from "../types/visit";
 import { formatVisitDateShort } from "../utils/formatVisitDate";
 import { isPlannedVisit } from "../utils/plannedVisit";
+import { visitYear } from "../map/placeCover";
 import styles from "./VisitGrid.module.css";
 
 const MAX_RATING = 5;
 
 interface VisitGridProps {
 	visits: Visit[];
+	// Año filtrado en el mapa: las visitas de otros años se atenúan (null = ninguna)
+	highlightYear: number | null;
 	onSelect: (visitId: number) => void;
 	onAdd: () => void;
 }
 
 // Las visitas de un lugar como diapositivas: portada, fecha estampada y valoración.
 // La última casilla sirve para añadir una visita nueva.
-function VisitGrid({ visits, onSelect, onAdd }: VisitGridProps): JSX.Element {
+function VisitGrid({ visits, highlightYear, onSelect, onAdd }: VisitGridProps): JSX.Element {
 	return (
 		<ul className={styles.grid}>
 			{visits.map((visit) => {
@@ -24,6 +27,11 @@ function VisitGrid({ visits, onSelect, onAdd }: VisitGridProps): JSX.Element {
 						<button
 							type="button"
 							className={styles.slide}
+							data-other-year={
+								highlightYear !== null && visitYear(visit.visitDate) !== highlightYear
+									? ""
+									: undefined
+							}
 							onClick={() => onSelect(visit.id)}
 							aria-label={`Ver la visita de ${date}`}
 						>

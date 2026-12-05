@@ -14,6 +14,7 @@ import com.borjalopez.diarioviajes.common.GeometryUtils;
 import com.borjalopez.diarioviajes.photo.PhotoUrls;
 import com.borjalopez.diarioviajes.place.dto.PlaceRequest;
 import com.borjalopez.diarioviajes.place.dto.PlaceResponse;
+import com.borjalopez.diarioviajes.place.dto.YearCoverResponse;
 import com.borjalopez.diarioviajes.visit.VisitRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -43,7 +44,7 @@ public class PlaceService {
 		applyRequest(place, request);
 		Place saved = placeRepository.save(place);
 		// Un lugar recién creado no tiene visitas: no hace falta consultar el resumen
-		return toResponse(saved, null, List.of(), List.of());
+		return toResponse(saved, null, List.of(), List.of(), List.of());
 	}
 
 	@Transactional
@@ -85,16 +86,21 @@ public class PlaceService {
 		Map<Long, List<Integer>> visitYears = placeRepository.findVisitYears(ids).stream()
 				.collect(Collectors.groupingBy(PlaceYear::getPlaceId,
 						Collectors.mapping(PlaceYear::getYear, Collectors.toList())));
+		Map<Long, List<YearCoverResponse>> yearCovers = placeRepository.findYearCovers(ids).stream()
+				.collect(Collectors.groupingBy(PlaceYearCover::getPlaceId,
+						Collectors.mapping(cover -> new YearCoverResponse(cover.getYear(),
+								PhotoUrls.thumbnail(cover.getPhotoId())), Collectors.toList())));
 		return places.stream()
 				.map(place -> toResponse(place, summaries.get(place.getId()),
 						tripIds.getOrDefault(place.getId(), List.of()),
-						visitYears.getOrDefault(place.getId(), List.of())))
+						visitYears.getOrDefault(place.getId(), List.of()),
+						yearCovers.getOrDefault(place.getId(), List.of())))
 				.toList();
 	}
 
 	// summary es null si el lugar no tiene visitas
 	private PlaceResponse toResponse(Place place, PlaceSummary summary, List<Long> tripIds,
-			List<Integer> visitYears) {
+			List<Integer> visitYears, List<YearCoverResponse> yearCovers) {
 		Long coverPhotoId = summary != null ? summary.getCoverPhotoId() : null;
 		return new PlaceResponse(
 				place.getId(),
@@ -112,6 +118,7 @@ public class PlaceService {
 				summary != null ? summary.getCoverYear() : null,
 				tripIds,
 				visitYears,
+				yearCovers,
 				place.getCreatedAt());
 	}
 

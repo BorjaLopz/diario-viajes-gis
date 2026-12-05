@@ -24,6 +24,8 @@ public record PlaceResponse(
 		List<Long> tripIds,
 		// Años con alguna visita, de menor a mayor (vacía si ninguna)
 		List<Integer> visitYears,
+		// Portada de cada año con fotos, de menor a mayor (vacía si ninguna)
+		List<YearCoverResponse> yearCovers,
 		Instant createdAt) {
 
 }

@@ -303,6 +303,7 @@ function App(): JSX.Element {
 				<PlacePanel
 					key={selectedPlace.id}
 					place={selectedPlace}
+					year={timeline.year}
 					newVisit={panel.newVisit}
 					initialVisitId={panel.visitId}
 					onClose={closePanel}

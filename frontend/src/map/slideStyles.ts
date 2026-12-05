@@ -1,5 +1,6 @@
 import { Icon, Style } from "ol/style";
 import type { Place } from "../types/place";
+import type { PlaceCover } from "./placeCover";
 
 /*
  * Diapositivas del mapa: la portada de cada lugar enmarcada como una diapositiva
@@ -164,27 +165,25 @@ function drawSlide(
  */
 export function slideStyleFor(
 	place: Place,
+	cover: PlaceCover,
 	isSelected: boolean,
 	onImageLoad: () => void,
 ): Style | null {
-	const url = place.coverThumbnailUrl;
-	if (!url) {
-		return null;
-	}
+	const url = cover.thumbnailUrl;
 	const image = loadImage(url, onImageLoad);
 	if (!image) {
 		return null;
 	}
 
 	const stacked = place.visitCount > 1;
-	const key = `${url}|${place.coverYear}|${stacked}|${isSelected}`;
+	const key = `${url}|${cover.year}|${stacked}|${isSelected}`;
 	let style = stylesCache.get(key);
 	if (!style) {
 		const pixelRatio = window.devicePixelRatio || 1;
 		const lift = isSelected ? SELECTED_LIFT : LIFT;
 		style = new Style({
 			image: new Icon({
-				img: drawSlide(image, place.coverYear, stacked, isSelected),
+				img: drawSlide(image, cover.year, stacked, isSelected),
 				// El punto de la imagen que cae sobre la punta de la aguja: así el marco queda
 				// centrado sobre la cabeza de la chincheta y justo por encima de ella
 				anchor: [
@@ -207,7 +206,7 @@ export function slideStyleFor(
 
 // Cuando dos diapositivas se solapan, se oculta la de menor prioridad: primero la seleccionada,
 // después los favoritos y, entre iguales, la visita más reciente
-export function slidePriority(place: Place, isSelected: boolean): number {
+export function slidePriority(place: Place, cover: PlaceCover, isSelected: boolean): number {
 	const level = isSelected ? 2 : place.favorite ? 1 : 0;
-	return level * 10_000 + (place.coverYear ?? 0);
+	return level * 10_000 + cover.year;
 }

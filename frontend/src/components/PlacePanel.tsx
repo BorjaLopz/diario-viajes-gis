@@ -13,6 +13,7 @@ import { ApiError } from "../api/client";
 import { useDeletePlace } from "../hooks/useDeletePlace";
 import { usePlaceVisits } from "../hooks/usePlaceVisits";
 import type { NewVisitDefaults, Visit } from "../types/visit";
+import { visitYear } from "../map/placeCover";
 
 const NO_VISITS: Visit[] = [];
 
@@ -44,6 +45,8 @@ interface PlacePanelProps {
 	newVisit?: NewVisitDefaults;
 	// Abrir directamente una visita (desde la ficha de un viaje)
 	initialVisitId?: number;
+	// Año filtrado en el mapa: la foto principal es de ese año y las visitas de otros se atenúan
+	year: number | null;
 }
 
 function initialVisitView(newVisit?: NewVisitDefaults, initialVisitId?: number): VisitView {
@@ -62,6 +65,7 @@ function PlacePanel({
 	onDeleted,
 	newVisit,
 	initialVisitId,
+	year,
 }: PlacePanelProps): JSX.Element {
 	const [visitView, setVisitView] = useState<VisitView>(() =>
 		initialVisitView(newVisit, initialVisitId),
@@ -85,7 +89,10 @@ function PlacePanel({
 	const subtitle = visits.length > 0 ? `${location} · ${visitCount}` : location;
 	const showGrid = (): void => setVisitView({ kind: "grid" });
 	// Las visitas llegan de la más reciente a la más antigua: la primera con fotos es la portada
-	const heroVisit = visits.find(hasCover);
+	// (con un año filtrado, la primera de ese año; si ese año no tiene fotos, no hay foto principal)
+	const heroVisit = visits
+		.filter((visit) => year === null || visitYear(visit.visitDate) === year)
+		.find(hasCover);
 
 	const favoriteStar = place.favorite ? (
 		<span className={styles.star} role="img" aria-label="Favorito">
@@ -184,6 +191,7 @@ function PlacePanel({
 			) : (
 				<VisitGrid
 					visits={visits}
+					highlightYear={year}
 					onSelect={(visitId) => setVisitView({ kind: "visit", visitId })}
 					onAdd={() => setVisitView({ kind: "add" })}
 				/>

@@ -18,7 +18,14 @@ export interface Place {
 	tripIds: number[];
 	// Años con alguna visita, de menor a mayor (vacía si ninguna)
 	visitYears: number[];
+	// Portada de cada año con fotos, de menor a mayor (vacía si ninguna)
+	yearCovers: YearCover[];
 	createdAt: string;
+}
+
+export interface YearCover {
+	year: number;
+	thumbnailUrl: string;
 }
 
 export interface PlaceRequest {

@@ -23,6 +23,8 @@ import { DRAFT_PIN_STYLE, pinStyleFor } from "../map/pinStyles";
 import { clusterStyleFor } from "../map/clusterStyles";
 import type { MapStyle } from "../hooks/useMapStyle";
 import { slidePriority, slideStyleFor } from "../map/slideStyles";
+import { coverFor } from "../map/placeCover";
+import type { PlaceCover } from "../map/placeCover";
 import { accuracyCircle, userLocationFeatures } from "../map/userLocation";
 import {
 	ROUTE_HEAD_STYLE,
@@ -218,6 +220,7 @@ function MapView({
 				return (
 					slideStyleFor(
 						feature.get("place") as Place,
+						feature.get("cover") as PlaceCover,
 						feature.get("selected") as boolean,
 						// Al cargar una portada hay que volver a pintar la capa para que aparezca
 						() => slideLayer.changed(),
@@ -336,18 +339,21 @@ function MapView({
 		selectedSource.clear();
 		selectedSource.addFeatures(pins.filter((pin) => pin.getId() === selectedPlaceId));
 		// Una diapositiva por lugar con portada (salvo los apagados por el filtro: solo serían
-		// ruido); el estilo (y la carga de la foto) va en la capa
+		// ruido), con la foto del año filtrado; el estilo (y la carga de la foto) va en la capa
 		slideSource.clear();
 		slideSource.addFeatures(
 			shown
-				.filter(({ place, dimmed }) => place.coverThumbnailUrl !== null && !dimmed)
-				.map(({ place }) => {
+				.filter(({ dimmed }) => !dimmed)
+				.map(({ place }) => ({ place, cover: coverFor(place, filter) }))
+				.filter((slide): slide is { place: Place; cover: PlaceCover } => slide.cover !== null)
+				.map(({ place, cover }) => {
 					const isSelected = place.id === selectedPlaceId;
 					const feature = new Feature({
 						geometry: new Point(fromLonLat([place.longitude, place.latitude])),
 						place,
+						cover,
 						selected: isSelected,
-						priority: slidePriority(place, isSelected),
+						priority: slidePriority(place, cover, isSelected),
 					});
 					feature.setId(place.id);
 					return feature;
