@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.borjalopez.diarioviajes.photo.PhotoService;
+import com.borjalopez.diarioviajes.photo.PhotoUrls;
 import com.borjalopez.diarioviajes.place.Place;
 import com.borjalopez.diarioviajes.place.PlaceNotFoundException;
 import com.borjalopez.diarioviajes.place.PlaceRepository;
@@ -140,14 +141,15 @@ public class VisitService {
 
 	// Las portadas de todas las visitas salen de una sola consulta (evita N+1)
 	private List<VisitResponse> toResponses(List<Visit> visits) {
-		Map<Long, String> coverUrls = photoService.findCoverThumbnailUrls(
+		Map<Long, Long> coverPhotoIds = photoService.findCoverPhotoIds(
 				visits.stream().map(Visit::getId).toList());
 		return visits.stream()
-				.map(visit -> toResponse(visit, coverUrls.get(visit.getId())))
+				.map(visit -> toResponse(visit, coverPhotoIds.get(visit.getId())))
 				.toList();
 	}
 
-	private VisitResponse toResponse(Visit visit, String coverThumbnailUrl) {
+	// coverPhotoId es null si la visita no tiene fotos
+	private VisitResponse toResponse(Visit visit, Long coverPhotoId) {
 		return new VisitResponse(
 				visit.getId(),
 				visit.getPlace().getId(),
@@ -156,7 +158,8 @@ public class VisitService {
 				visit.getDatePrecision(),
 				visit.getRating(),
 				visit.getNotes(),
-				coverThumbnailUrl,
+				coverPhotoId != null ? PhotoUrls.thumbnail(coverPhotoId) : null,
+				coverPhotoId != null ? PhotoUrls.preview(coverPhotoId) : null,
 				// getId() de un proxy LAZY no lanza consulta: Hibernate ya conoce el id
 				visit.getTrip() != null ? visit.getTrip().getId() : null,
 				visit.getCreatedAt());

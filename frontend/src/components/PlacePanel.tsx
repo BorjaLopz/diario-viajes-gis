@@ -5,6 +5,8 @@ import SidePanel from "./SidePanel";
 import VisitForm from "./VisitForm";
 import VisitDetail from "./VisitDetail";
 import VisitGrid from "./VisitGrid";
+import PlaceHero from "./PlaceHero";
+import ActionMenu from "./ActionMenu";
 import styles from "./PlacePanel.module.css";
 import buttons from "../styles/buttons.module.css";
 import { ApiError } from "../api/client";
@@ -16,6 +18,13 @@ const NO_VISITS: Visit[] = [];
 
 // Qué muestra el cuerpo de la ficha: la cuadrícula de visitas, el alta de una o una visita abierta
 type VisitView = { kind: "grid" } | { kind: "add" } | { kind: "visit"; visitId: number };
+
+// Visita con portada: la que puede ir como foto principal de la ficha
+type VisitWithCover = Visit & { coverThumbnailUrl: string; coverPreviewUrl: string };
+
+function hasCover(visit: Visit): visit is VisitWithCover {
+	return visit.coverThumbnailUrl !== null && visit.coverPreviewUrl !== null;
+}
 
 const COUNTRY_NAMES = new Intl.DisplayNames(["es"], { type: "region" });
 
@@ -60,65 +69,87 @@ function PlacePanel({
 
 	const country = COUNTRY_NAMES.of(place.countryCode) ?? place.countryCode;
 	const location = place.city ? `${place.city}, ${country}` : country;
+	const visitCount = visits.length === 1 ? "1 visita" : `${visits.length} visitas`;
+	const subtitle = visits.length > 0 ? `${location} · ${visitCount}` : location;
 	const showGrid = (): void => setVisitView({ kind: "grid" });
+	// Las visitas llegan de la más reciente a la más antigua: la primera con fotos es la portada
+	const heroVisit = visits.find(hasCover);
+
+	const favoriteStar = place.favorite ? (
+		<span className={styles.star} role="img" aria-label="Favorito">
+			★
+		</span>
+	) : null;
+	const menu = (
+		<ActionMenu
+			label="Acciones del lugar"
+			actions={[
+				{ label: "Editar lugar", onSelect: onEdit },
+				{ label: "Borrar lugar", onSelect: () => setIsConfirmingDelete(true), danger: true },
+			]}
+		/>
+	);
 
 	// Se guarda el id y se deriva la visita: si se borra, deja de existir y se vuelve a la cuadrícula
 	const openVisit =
 		visitView.kind === "visit" ? visits.find((visit) => visit.id === visitView.visitId) : undefined;
 	if (openVisit) {
 		return (
-			<SidePanel title={place.name} subtitle={location} onClose={onClose}>
+			<SidePanel
+				title={place.name}
+				subtitle={subtitle}
+				titleAccessory={favoriteStar}
+				onClose={onClose}
+			>
 				<VisitDetail key={openVisit.id} visit={openVisit} onBack={showGrid} />
 			</SidePanel>
 		);
 	}
 
 	return (
-		<SidePanel title={place.name} subtitle={location} onClose={onClose}>
-			{(place.favorite || place.wishlist) && (
+		<SidePanel
+			title={place.name}
+			subtitle={subtitle}
+			titleAccessory={favoriteStar}
+			actions={menu}
+			onClose={onClose}
+		>
+			{place.wishlist && (
 				<div className={styles.badges}>
-					{place.favorite && <span className={`${styles.badge} ${styles.favorite}`}>Favorito</span>}
-					{place.wishlist && <span className={styles.badge}>Wishlist</span>}
+					<span className={styles.badge}>Wishlist</span>
 				</div>
 			)}
 
-			{place.notes && <p className={styles.notes}>{place.notes}</p>}
-
-			<div className={styles.placeActions}>
-				{isConfirmingDelete ? (
-					<>
-						<span>¿Borrar este lugar?</span>
-						<button
-							type="button"
-							className={buttons.danger}
-							onClick={handleDelete}
-							disabled={deleteMutation.isPending}
-						>
-							{deleteMutation.isPending ? "Borrando..." : "Sí, borrar"}
-						</button>
-						<button type="button" className={buttons.link} onClick={cancelDelete}>
-							Cancelar
-						</button>
-					</>
-				) : (
-					<>
-						<button type="button" className={buttons.link} onClick={onEdit}>
-							Editar
-						</button>
-						<button
-							type="button"
-							className={buttons.danger}
-							onClick={() => setIsConfirmingDelete(true)}
-						>
-							Borrar
-						</button>
-					</>
-				)}
-			</div>
+			{isConfirmingDelete && (
+				<div className={styles.confirmDelete}>
+					<span>¿Borrar este lugar?</span>
+					<button
+						type="button"
+						className={buttons.danger}
+						onClick={handleDelete}
+						disabled={deleteMutation.isPending}
+					>
+						{deleteMutation.isPending ? "Borrando..." : "Sí, borrar"}
+					</button>
+					<button type="button" className={buttons.link} onClick={cancelDelete}>
+						Cancelar
+					</button>
+				</div>
+			)}
 
 			{deleteMutation.isError && (
 				<p className={styles.deleteError}>{getDeleteErrorMessage(deleteMutation.error)}</p>
 			)}
+
+			{heroVisit && visitView.kind !== "add" && (
+				<PlaceHero
+					key={heroVisit.id}
+					visit={heroVisit}
+					onOpen={() => setVisitView({ kind: "visit", visitId: heroVisit.id })}
+				/>
+			)}
+
+			{place.notes && <p className={styles.notes}>{place.notes}</p>}
 
 			<div className={styles.sectionHeader}>
 				<h3 className={styles.sectionTitle}>Visitas</h3>

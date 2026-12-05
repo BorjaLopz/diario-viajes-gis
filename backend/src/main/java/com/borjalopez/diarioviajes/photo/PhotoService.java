@@ -86,15 +86,15 @@ public class PhotoService {
 				.toList();
 	}
 
-	// URL de la miniatura de portada de cada visita (visitId -> URL); las visitas sin fotos no
-	// aparecen en el mapa
-	public Map<Long, String> findCoverThumbnailUrls(Collection<Long> visitIds) {
+	// Foto de portada de cada visita (visitId -> photoId); las visitas sin fotos no aparecen
+	// en el mapa. Quien la usa construye las URLs que necesite con PhotoUrls
+	public Map<Long, Long> findCoverPhotoIds(Collection<Long> visitIds) {
 		// "IN ()" vacío no es SQL válido: sin visitas no hay nada que buscar
 		if (visitIds.isEmpty()) {
 			return Map.of();
 		}
 		return photoRepository.findCovers(visitIds).stream()
-				.collect(Collectors.toMap(VisitCover::getVisitId, cover -> PhotoUrls.thumbnail(cover.getPhotoId())));
+				.collect(Collectors.toMap(VisitCover::getVisitId, VisitCover::getPhotoId));
 	}
 
 	public PhotoFile loadFile(Long id) {

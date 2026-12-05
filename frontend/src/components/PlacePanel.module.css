@@ -17,9 +17,12 @@
 	text-transform: uppercase;
 }
 
-.favorite {
-	border-color: var(--red);
-	color: var(--red-ink);
+/* Estrella de favorito junto al nombre: el rojo solo se usa para favoritos y borrar */
+.star {
+	margin-left: 0.375rem;
+	color: var(--red);
+	font-size: 0.85em;
+	vertical-align: 0.05em;
 }
 
 .notes {
@@ -30,12 +33,15 @@
 	white-space: pre-line;
 }
 
-.placeActions {
+.confirmDelete {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.25rem 1.25rem;
-	margin-top: 0.75rem;
+	margin-top: 1rem;
+	padding: 0.25rem 1rem;
+	border: 1px solid var(--red);
+	border-radius: var(--radius-sm);
 	font-size: var(--text-sm);
 }
 

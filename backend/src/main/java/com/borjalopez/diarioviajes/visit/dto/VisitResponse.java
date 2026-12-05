@@ -16,6 +16,8 @@ public record VisitResponse(
 		String notes,
 		// Miniatura de la portada (la marcada o, si no hay, la primera foto); null sin fotos
 		String coverThumbnailUrl,
+		// La misma portada en grande (2048 px), para la foto principal de la ficha del lugar
+		String coverPreviewUrl,
 		// Viaje al que pertenece; null si ninguno
 		Long tripId,
 		Instant createdAt) {
