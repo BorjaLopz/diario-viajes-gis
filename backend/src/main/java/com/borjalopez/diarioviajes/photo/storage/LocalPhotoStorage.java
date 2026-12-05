@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
@@ -48,6 +49,30 @@ public class LocalPhotoStorage implements PhotoStorage {
 			throw new PhotoStorageException("No se pudo guardar la foto", e);
 		}
 		return relativePath;
+	}
+
+	@Override
+	public void saveAt(String relativePath, InputStream content) {
+		Path target = resolve(relativePath);
+		try {
+			Files.createDirectories(target.getParent());
+			// Se escribe en un temporal y luego se mueve de golpe: si dos peticiones generan el mismo
+			// archivo a la vez, nadie llega a leer uno a medio escribir
+			Path temp = Files.createTempFile(target.getParent(), ".tmp-", null);
+			try {
+				Files.copy(content, temp, StandardCopyOption.REPLACE_EXISTING);
+				Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} finally {
+				Files.deleteIfExists(temp);
+			}
+		} catch (IOException e) {
+			throw new PhotoStorageException("No se pudo guardar la foto", e);
+		}
+	}
+
+	@Override
+	public boolean exists(String relativePath) {
+		return Files.isReadable(resolve(relativePath));
 	}
 
 	@Override

@@ -8,6 +8,7 @@ public record PhotoResponse(
 		Long id,
 		Long visitId,
 		String url,
+		String previewUrl,
 		String thumbnailUrl,
 		String originalFilename,
 		String mimeType,

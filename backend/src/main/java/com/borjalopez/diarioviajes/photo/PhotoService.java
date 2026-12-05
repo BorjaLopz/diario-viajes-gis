@@ -39,7 +39,7 @@ public class PhotoService {
 	private final VisitRepository visitRepository;
 	private final PhotoStorage photoStorage;
 	private final PhotoMetadataReader photoMetadataReader;
-	private final ThumbnailGenerator thumbnailGenerator;
+	private final PhotoResizer photoResizer;
 
 	@Transactional
 	public PhotoResponse upload(Long visitId, MultipartFile file) {
@@ -49,12 +49,16 @@ public class PhotoService {
 				.orElseThrow(() -> new VisitNotFoundException(visitId));
 		PhotoFormat format = detectFormat(file);
 		PhotoMetadata metadata = readMetadata(file);
-		byte[] thumbnail = generateThumbnail(file, format);
+		PhotoResizer.ResizedPhoto resized = resize(file, format);
 
 		String filePath = storeFile(file, format);
 		deleteFileIfRolledBack(filePath);
 
-		String thumbnailPath = photoStorage.save(new ByteArrayInputStream(thumbnail), format.getExtension());
+		String previewPath = previewPathOf(filePath);
+		photoStorage.saveAt(previewPath, new ByteArrayInputStream(resized.preview()));
+		deleteFileIfRolledBack(previewPath);
+
+		String thumbnailPath = photoStorage.save(new ByteArrayInputStream(resized.thumbnail()), format.getExtension());
 		deleteFileIfRolledBack(thumbnailPath);
 
 		Photo photo = new Photo();
@@ -103,6 +107,20 @@ public class PhotoService {
 		// Las fotos subidas antes de tener miniaturas no tienen: se sirve el original
 		String path = photo.getThumbnailPath() != null ? photo.getThumbnailPath() : photo.getFilePath();
 		return new PhotoFile(photoStorage.load(path), photo.getMimeType());
+	}
+
+	/*
+	 * La vista previa no tiene columna en la BD: su ruta se deriva de la del original. Desarrollo y
+	 * producción comparten la BD pero no el disco, así que cada entorno genera la suya la primera vez
+	 * que se pide (también para las fotos subidas antes de que existieran las vistas previas).
+	 */
+	public PhotoFile loadPreview(Long id) {
+		Photo photo = getPhoto(id);
+		String previewPath = previewPathOf(photo.getFilePath());
+		if (!photoStorage.exists(previewPath)) {
+			generatePreview(photo, previewPath);
+		}
+		return new PhotoFile(photoStorage.load(previewPath), photo.getMimeType());
 	}
 
 	@Transactional
@@ -154,12 +172,28 @@ public class PhotoService {
 		}
 	}
 
-	private byte[] generateThumbnail(MultipartFile file, PhotoFormat format) {
+	private PhotoResizer.ResizedPhoto resize(MultipartFile file, PhotoFormat format) {
 		try (InputStream content = file.getInputStream()) {
-			return thumbnailGenerator.generate(content, format);
+			return photoResizer.resize(content, format);
 		} catch (IOException e) {
 			throw new InvalidPhotoException("La imagen está dañada o no se puede procesar");
 		}
+	}
+
+	private void generatePreview(Photo photo, String previewPath) {
+		PhotoFormat format = PhotoFormat.fromMimeType(photo.getMimeType());
+		try (InputStream content = photoStorage.load(photo.getFilePath()).getInputStream()) {
+			byte[] preview = photoResizer.preview(content, format);
+			photoStorage.saveAt(previewPath, new ByteArrayInputStream(preview));
+		} catch (IOException e) {
+			throw new PhotoStorageException("No se pudo generar la vista previa de la foto " + photo.getId(), e);
+		}
+	}
+
+	// "2026/12/<uuid>.jpg" -> "2026/12/<uuid>-preview.jpg"
+	private static String previewPathOf(String filePath) {
+		int dot = filePath.lastIndexOf('.');
+		return filePath.substring(0, dot) + "-preview" + filePath.substring(dot);
 	}
 
 	private String storeFile(MultipartFile file, PhotoFormat format) {
@@ -192,7 +226,7 @@ public class PhotoService {
 	// fila seguiría
 	// existiendo y necesitaría sus archivos
 	private void deleteFilesAfterCommit(Photo photo) {
-		List<String> paths = Stream.of(photo.getFilePath(), photo.getThumbnailPath())
+		List<String> paths = Stream.of(photo.getFilePath(), previewPathOf(photo.getFilePath()), photo.getThumbnailPath())
 				.filter(Objects::nonNull)
 				.toList();
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -210,6 +244,7 @@ public class PhotoService {
 				id,
 				photo.getVisit().getId(),
 				PhotoUrls.file(id),
+				PhotoUrls.preview(id),
 				photo.getThumbnailPath() != null ? PhotoUrls.thumbnail(id) : null,
 				photo.getOriginalFilename(),
 				photo.getMimeType(),

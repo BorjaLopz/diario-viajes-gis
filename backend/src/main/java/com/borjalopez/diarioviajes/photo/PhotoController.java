@@ -45,6 +45,11 @@ public class PhotoController {
 		return toFileResponse(photoService.loadFile(id));
 	}
 
+	@GetMapping("/photos/{id}/preview")
+	public ResponseEntity<Resource> getPreview(@PathVariable Long id) {
+		return toFileResponse(photoService.loadPreview(id));
+	}
+
 	@GetMapping("/photos/{id}/thumbnail")
 	public ResponseEntity<Resource> getThumbnail(@PathVariable Long id) {
 		return toFileResponse(photoService.loadThumbnail(id));

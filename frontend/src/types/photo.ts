@@ -2,6 +2,8 @@ export interface Photo {
 	id: number;
 	visitId: number;
 	url: string;
+	// Versión reducida (2048 px) para el visor; el original solo se abre a petición
+	previewUrl: string;
 	thumbnailUrl: string | null;
 	originalFilename: string | null;
 	mimeType: string;

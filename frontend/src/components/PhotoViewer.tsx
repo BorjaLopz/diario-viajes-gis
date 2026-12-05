@@ -24,6 +24,8 @@ function PhotoViewer({
 	const [index, setIndex] = useState(initialIndex);
 	// Se guarda el id y no un booleano: al cambiar de foto, la confirmación deja de aplicar sola
 	const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(null);
+	// Id de la foto cuya vista previa ya se ha descargado; mientras no coincide, se ve la miniatura
+	const [loadedPreviewId, setLoadedPreviewId] = useState<number | null>(null);
 	const setCoverMutation = useSetPhotoCover(visitId);
 	const deleteMutation = useDeletePhoto(visitId);
 
@@ -35,6 +37,18 @@ function PhotoViewer({
 		}
 	}, []);
 
+	// Precarga la anterior y la siguiente: al pasar de foto ya están en la caché del navegador
+	useEffect(() => {
+		if (photos.length < 2) {
+			return;
+		}
+		const current = Math.min(index, photos.length - 1);
+		for (const offset of [1, -1]) {
+			const neighbour = photos[(current + offset + photos.length) % photos.length];
+			new Image().src = neighbour.previewUrl;
+		}
+	}, [photos, index]);
+
 	if (photos.length === 0) {
 		return null;
 	}
@@ -44,6 +58,7 @@ function PhotoViewer({
 	const photo = photos[currentIndex];
 	const hasSeveral = photos.length > 1;
 	const isConfirmingDelete = confirmingDeleteId === photo.id;
+	const isPreviewLoaded = loadedPreviewId === photo.id;
 
 	function goTo(newIndex: number): void {
 		// Circular: después de la última vuelve a la primera
@@ -110,11 +125,21 @@ function PhotoViewer({
 			</header>
 
 			<figure className={styles.stage}>
+				{/* La miniatura (ya en caché por la galería) ocupa el sitio mientras llega la vista previa */}
+				{!isPreviewLoaded && photo.thumbnailUrl && (
+					<img
+						key={`placeholder-${photo.id}`}
+						src={photo.thumbnailUrl}
+						alt=""
+						className={styles.placeholder}
+					/>
+				)}
 				<img
 					key={photo.id}
-					src={photo.url}
+					src={photo.previewUrl}
 					alt={photo.caption ?? photo.originalFilename ?? "Foto de la visita"}
-					className={styles.image}
+					className={isPreviewLoaded ? styles.image : `${styles.image} ${styles.loading}`}
+					onLoad={() => setLoadedPreviewId(photo.id)}
 				/>
 				{hasSeveral && (
 					<>
@@ -190,6 +215,14 @@ function PhotoViewer({
 								{setCoverMutation.isPending ? "Guardando…" : "Usar como portada"}
 							</button>
 						)}
+						<a
+							className={`${styles.button} ${styles.linkButton}`}
+							href={photo.url}
+							target="_blank"
+							rel="noopener"
+						>
+							Ver original
+						</a>
 						<button
 							type="button"
 							className={styles.quietDanger}

@@ -10,6 +10,10 @@ import PhotoViewer from "./PhotoViewer";
 
 const NO_PHOTOS: Photo[] = [];
 
+function uploadingMessage(count: number): string {
+	return count === 1 ? "Subiendo la foto…" : `Subiendo ${count} fotos…`;
+}
+
 interface PhotoGalleryProps {
 	visitId: number;
 }
@@ -83,17 +87,40 @@ function PhotoGallery({ visitId }: PhotoGalleryProps): JSX.Element {
 			)}
 			{setCoverMutation.isError && <p className={styles.error}>{setCoverMutation.error.message}</p>}
 
-			<label className={buttons.link}>
-				{uploadMutation.isPending ? "Subiendo…" : "+ Añadir fotos"}
-				<input
-					type="file"
-					accept="image/jpeg,image/png"
-					multiple
-					className={styles.fileInput}
-					disabled={uploadMutation.isPending}
-					onChange={handleFilesSelected}
-				/>
-			</label>
+			{/*
+			 * accept solo con JPEG y PNG a propósito: así el iPhone convierte sus fotos HEIC a JPEG
+			 * antes de entregarlas (con image/* llegarían en HEIC y el backend las rechazaría)
+			 */}
+			<div className={styles.actions}>
+				{/* capture abre directamente la cámara trasera; solo se muestra en pantallas táctiles */}
+				<label className={`${buttons.link} ${styles.cameraAction}`}>
+					+ Hacer foto
+					<input
+						type="file"
+						accept="image/jpeg,image/png"
+						capture="environment"
+						className={styles.fileInput}
+						disabled={uploadMutation.isPending}
+						onChange={handleFilesSelected}
+					/>
+				</label>
+				<label className={buttons.link}>
+					<span className={styles.desktopLabel}>+ Añadir fotos</span>
+					<span className={styles.touchLabel}>+ Elegir de la galería</span>
+					<input
+						type="file"
+						accept="image/jpeg,image/png"
+						multiple
+						className={styles.fileInput}
+						disabled={uploadMutation.isPending}
+						onChange={handleFilesSelected}
+					/>
+				</label>
+			</div>
+
+			<p className={styles.status} aria-live="polite">
+				{uploadMutation.isPending && uploadingMessage(uploadMutation.variables.length)}
+			</p>
 
 			{uploadMutation.isError && <p className={styles.error}>{uploadMutation.error.message}</p>}
 

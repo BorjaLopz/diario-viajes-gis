@@ -75,6 +75,46 @@
 	text-transform: uppercase;
 }
 
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+}
+
+/*
+ * En pantallas táctiles (móvil, tableta) hay dos acciones: cámara y galería. En el ordenador,
+ * capture no hace nada y la cámara no tiene sentido: solo "Añadir fotos".
+ * Con .actions delante para ganar a la regla display de buttons.link.
+ */
+.actions .cameraAction,
+.touchLabel {
+	display: none;
+}
+
+@media (pointer: coarse) {
+	.actions .cameraAction {
+		display: inline-flex;
+	}
+
+	.touchLabel {
+		display: inline;
+	}
+
+	.desktopLabel {
+		display: none;
+	}
+}
+
+.status {
+	margin: 0;
+	color: var(--ink-2);
+	font-size: var(--text-sm);
+}
+
+.status:empty {
+	display: none;
+}
+
 /* Invisible pero accesible con teclado (display: none lo sacaría del orden de tabulación) */
 .fileInput {
 	position: absolute;

@@ -45,15 +45,15 @@ Es un proyecto personal y también sirve para practicar el stack completo (front
 - Filtros básicos (año, etiqueta).
 
 ### Ideas para más adelante (no comprometidas)
+- **Viajes largos con varias estancias** (próximo tema a explorar): p. ej. un viaje de semanas con varias ciudades y estancias de varios días en cada una, todas con la misma chincheta del viaje.
 - Líneas de ruta entre lugares de un mismo viaje.
 - Mapa de calor / zonas visitadas.
-- Línea de tiempo con slider.
-- Importar historial de Google Maps Timeline.
 - Capas con datos de interés de la zona (POIs, Wikipedia cercana).
-- Copias de seguridad de la base de datos y las fotos.
-- **Resumen anual tipo *wrapped*** (estilo Spotify): lugares, países nuevos, kilómetros, mejor valorado... del año.
 - Mover pines arrastrándolos (interacción `Modify` de OpenLayers).
 - Pulido de la búsqueda: cerrar resultados con Escape o clic fuera, navegación con flechas.
+- PWA completa (service worker, uso sin conexión). Ya hay `manifest.webmanifest` e iconos: se puede añadir a la pantalla de inicio.
+
+Hechas: línea de tiempo por años, importación de la Cronología de Google Maps, resumen anual tipo *wrapped* y copias de seguridad.
 
 ---
 
@@ -64,7 +64,7 @@ Es un proyecto personal y también sirve para practicar el stack completo (front
 | Frontend | React + TypeScript + OpenLayers |
 | Backend | Java 21 + Spring Boot 4.2 (API REST), Maven |
 | Base de datos | PostgreSQL 17 + PostGIS 3.5 |
-| Infraestructura | Docker / Docker Compose en un Intel NUC propio (Ubuntu Server 24.04) |
+| Infraestructura | Backend y BD en Docker en un Intel NUC propio (Ubuntu Server 24.04), publicado con Tailscale Funnel. Frontend en **Netlify** |
 
 ### Móvil: web app instalable (PWA) vs React Native
 Pendiente de decidir por Borja. Punto de partida recomendado: **PWA** (la misma app web, instalable desde el navegador del móvil, sin tienda de apps), porque reutiliza todo el código React que ya conoce. React Native solo compensaría si más adelante hicieran falta funciones nativas que la web no da. Decisión a revisar cuando el MVP web funcione.
@@ -87,9 +87,9 @@ Pendiente de decidir por Borja. Punto de partida recomendado: **PWA** (la misma 
 | Entorno | Cómo se conecta el backend |
 |---|---|
 | **Desarrollo** (PC de Borja) | Túnel SSH: `ssh -L 5433:localhost:5433 borja@192.168.1.200` → `jdbc:postgresql://localhost:5433/diario_viajes` |
-| **Producción** (NUC) | Backend como contenedor en la red `backend` → `jdbc:postgresql://postgis-diario:5432/diario_viajes` |
+| **Producción** (NUC) | Contenedor `diario-backend` en la red `backend` → `jdbc:postgresql://postgis-diario:5432/diario_viajes` |
 
-En producción **la base de datos no se expone**; solo se publicaría la web/API si se quiere acceso externo.
+En producción **la base de datos no se expone**: solo se publica el backend (con login), a través de Tailscale Funnel. Ojo: **desarrollo y producción usan la misma base de datos**; las fotos, en cambio, están en disco distinto (en dev en el PC, en prod en el volumen Docker).
 
 Credenciales y URLs siempre por **variables de entorno** (o perfiles `dev`/`prod` de Spring), nunca en el código.
 
@@ -99,10 +99,16 @@ Para administrar la base de datos en desarrollo: pgAdmin en el PC de Borja, a tr
 
 ## Modelo de datos (v1, diseñado por Borja y validado con datos de prueba)
 
-Migraciones Flyway en `backend/src/main/resources/db/migration/` (`V1__create_table_place.sql`, `V2__create_table_visit.sql`, `V3__create_table_photo.sql`). `V1` incluye `CREATE EXTENSION IF NOT EXISTS postgis;` para que una BD vacía (p. ej. tests) funcione sin pasos manuales.
+Migraciones Flyway en `backend/src/main/resources/db/migration/`: `V1` place, `V2` visit, `V3` photo, `V4` trip (+ `visit.trip_id`), `V5` estilo de chincheta del viaje, `V6` home. `V1` incluye `CREATE EXTENSION IF NOT EXISTS postgis;` para que una BD vacía (p. ej. tests) funcione sin pasos manuales.
 
 ```
 place 1 ──< N visit 1 ──< N photo
+                 N
+                 │ (opcional)
+                 1
+               trip
+
+home (una sola fila)
 ```
 
 ### `place`: el sitio
@@ -116,7 +122,7 @@ place 1 ──< N visit 1 ──< N photo
 - `place_id` obligatorio, `ON DELETE RESTRICT`, con índice.
 - Valoración (`rating` 1–5, opcional) y notas van en la visita, no en el lugar: cada visita puede ser muy distinta. Una nota media del lugar se calcularía, no se guarda.
 - **Fechas imprecisas:** fecha única `visit_date` (sin rango inicio/fin) + `date_precision` (`DAY` / `MONTH` / `YEAR`, `text` con `CHECK`, no `ENUM`). Convenio: si solo se conoce el mes se guarda el día 1; si solo el año, el 1 de enero. La restricción `visit_date_matches_precision` lo garantiza en la BD.
-- Sin campo de nombre (el nombre lo tiene el lugar; agrupar por viaje será `trip`).
+- Sin campo de nombre (el nombre lo tiene el lugar; se agrupa por viaje con `trip_id`).
 
 ### `photo`: archivos de cada visita
 - `visit_id` obligatorio (no existen fotos sin visita), `ON DELETE RESTRICT`, con índice. Se usa `RESTRICT` porque la BD no sabe nada de los archivos en disco: el backend debe borrar archivo y fila antes de borrar la visita.
@@ -133,30 +139,38 @@ place 1 ──< N visit 1 ──< N photo
 - Patrón general: el backend valida y normaliza ("amable"); la BD garantiza con restricciones (red de seguridad).
 - En PostGIS, `ST_MakePoint(longitud, latitud)`: **primero la longitud**.
 
-### Fuera de la v1 (se pueden añadir después sin romper nada)
-- `trip` (viaje): columna opcional `trip_id` en `visit`.
+### `trip`: viaje (V4, V5)
+- Agrupa visitas: `name`, `start_date`, `end_date` (`CHECK end_date >= start_date`), `notes`.
+- `visit.trip_id` opcional, `ON DELETE SET NULL`: al borrar un viaje, sus visitas se conservan.
+- Estilo de la chincheta: `color` (hex en minúsculas, `CHECK`) y `marker_shape` (`CIRCLE` / `SQUARE` / `DIAMOND` / `TRIANGLE` / `HEXAGON`). Todas las chinchetas de un viaje comparten estilo.
+
+### `home`: casa (V6)
+- Una sola fila (`id smallint DEFAULT 1` + `CHECK (id = 1)`): `name` y `geom`.
+- Se usa para los kilómetros del resumen: cada viaje cuenta como casa → destinos (por fecha) → casa; una visita sin viaje es su propia ida y vuelta.
+
+### Fuera del modelo (se puede añadir después)
 - `tag` (etiquetas): tabla `tag` + tabla intermedia (relación N:M).
 
 ### Tareas para el backend derivadas del modelo
 - Normalizar `visit_date` según `date_precision` antes de guardar (p. ej. `2014-08-15` + `MONTH` → `2014-08-01`). El usuario puede introducir solo año o año-mes; la BD nunca recibe fechas incompletas.
 - Cambiar la portada en una única transacción: primero quitar `is_cover` a la actual de la visita y después marcar la nueva (en ese orden, por el índice único). Lógica en la capa de servicio, no con triggers.
-- Al borrar una foto o una visita, borrar también los archivos del disco (original y miniatura).
+- Al borrar una foto o una visita, borrar también los archivos del disco (original, vista previa y miniatura).
 - Alta de una foto con creación automática de lugar a partir del EXIF: crear `place`, `visit` y `photo` en una misma transacción.
 
 ## Backend
 
 - Proyecto en `backend/`, generado con Spring Initializr. Paquete base `com.borjalopez.diarioviajes`.
-- Dependencias: Spring Web MVC, Spring Data JPA, PostgreSQL Driver, Flyway (+ `flyway-database-postgresql`), Validation, `hibernate-spatial` y Lombok (estas dos añadidas a mano, sin versión: la gestiona el parent de Spring Boot; Lombok también declarado en `annotationProcessorPaths` del `maven-compiler-plugin`).
+- Dependencias: Spring Web MVC, Spring Data JPA, PostgreSQL Driver, Flyway (+ `flyway-database-postgresql`), Validation, **Spring Security**, `metadata-extractor` (EXIF), `thumbnailator` (miniaturas), `hibernate-spatial` y Lombok (estas dos añadidas a mano, sin versión: la gestiona el parent de Spring Boot; Lombok también declarado en `annotationProcessorPaths` del `maven-compiler-plugin`).
 - IDE: VS Code con *Extension Pack for Java* y *Spring Boot Extension Pack*.
 - Borja viene de JDBC en el trabajo; JPA/Hibernate es nuevo para él: explicar con ejemplos y comparando con JDBC.
 
 ### Estructura y convenciones de código
-- **Paquetes por funcionalidad**: `place/`, `visit/`, `photo/` (pendiente), y `common/` para lo compartido. Dentro de cada uno: entidad, repositorio, servicio, controller, excepciones propias y subpaquete `dto/`. Dependencia circular `place` ↔ `visit` aceptada (`PlaceService` usa `VisitRepository` para comprobar visitas antes de borrar).
+- **Paquetes por funcionalidad**: `place/`, `visit/`, `photo/` (+ `storage/`), `trip/`, `tripimport/`, `home/`, `stats/`, `auth/`, y `common/` para lo compartido. Dentro de cada uno: entidad, repositorio, servicio, controller, excepciones propias y subpaquete `dto/`. Dependencia circular `place` ↔ `visit` aceptada (`PlaceService` usa `VisitRepository` para comprobar visitas antes de borrar).
 - **Entidades JPA**: Lombok `@Getter @Setter @NoArgsConstructor`, **nunca `@Data`** (equals/hashCode/toString con todos los campos da problemas con Hibernate). Nombres de campo en camelCase: Spring los traduce a snake_case solo.
 - **Relaciones**: solo en el lado N (`@ManyToOne(fetch = FetchType.LAZY, optional = false)` + `@JoinColumn`), siempre `LAZY` (por defecto sería `EAGER`). Sin colecciones `@OneToMany` por ahora.
 - **Tipos SQL ↔ Java**: `smallint` → `Short`; `char(2)` → `String` con `@JdbcTypeCode(SqlTypes.CHAR) @Column(length = 2)`; `geometry(Point, 4326)` → `org.locationtech.jts.geom.Point` (JTS, no geolatte); `date` → `LocalDate`; `timestamp` → `LocalDateTime`; `timestamptz` → `Instant`; columnas `text` + `CHECK` de valores fijos → enum con `@Enumerated(EnumType.STRING)`.
 - **`created_at`**: `@CreationTimestamp @Column(updatable = false)`. Hibernate inserta todas las columnas, así que los `DEFAULT` de la BD no se aplican: los booleanos `NOT NULL DEFAULT false` se mapean como `boolean` primitivo.
-- **Repositorios**: interfaces que extienden `JpaRepository<Entidad, Long>`; consultas por nombre de método (*derived queries*) y `@Query` nativa para lo espacial.
+- **Repositorios**: interfaces que extienden `JpaRepository<Entidad, Long>`; consultas por nombre de método (*derived queries*) y `@Query` nativa para lo espacial. Excepción: `stats/StatsRepository` usa **`JdbcClient`** con SQL a mano (agregados, ventanas `LAG`/`LEAD`, `ST_Distance` sobre `geography`) y mapea a `record`.
 - **Servicios**: clases concretas, sin interfaz (la interfaz se reserva para cuando haya varias implementaciones reales, p. ej. almacenamiento de fotos). Inyección por constructor con `@RequiredArgsConstructor`. `@Transactional(readOnly = true)` en la clase y `@Transactional` en los métodos que escriben (siempre `org.springframework.transaction.annotation.Transactional`, no el de `jakarta`).
 - **DTOs**: `record` en `dto/` (`XxxRequest` con anotaciones de validación, `XxxResponse` sin ellas). El servicio recibe y devuelve DTOs; la entidad nunca sale del servicio (evita `LazyInitializationException` con `open-in-view: false` y controla qué expone la API). Coordenadas hacia fuera como `latitude`/`longitude`, nunca el `Point`.
 - **Controllers**: sin lógica, solo delegan en el servicio. `@Valid` en cada `@RequestBody`. Códigos: 201 al crear, 204 al borrar; los errores los resuelve `GlobalExceptionHandler` (ver "Manejo de errores").
@@ -170,67 +184,86 @@ place 1 ──< N visit 1 ──< N photo
   - `ConflictException` → **409** (`PlaceHasVisitsException`: no se borra un lugar con visitas; se comprueba en el servicio con `existsByPlaceId` antes de llegar al `RESTRICT` de la BD).
   - `MethodArgumentNotValidException` → **400** con propiedad `errors` (`{ campo: mensaje }`, primer error por campo). El front la usa para marcar cada campo.
   - `DataIntegrityViolationException` → **409** con mensaje genérico; el detalle va al log (`log.warn`), nunca al cliente.
+  - `AuthenticationException` → **401** ("Usuario o contraseña incorrectos", sin decir cuál falla) y `TooManyLoginAttemptsException` → **429**.
 - Una excepción nueva solo necesita extender la base adecuada; no se toca el handler.
 - Mensajes de Bean Validation en **español** (los ve el usuario). `@PastOrPresent` en `visitDate`.
 
 ### API REST (estado actual)
+Todo `/api/**` exige sesión salvo `/api/auth/login` y `/api/auth/me` (ver "Autenticación").
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/places` | Listar lugares |
-| GET | `/api/places/{id}` | Ver un lugar |
-| POST | `/api/places` | Crear lugar |
-| PUT | `/api/places/{id}` | Actualizar lugar (reemplazo completo) |
-| DELETE | `/api/places/{id}` | Borrar lugar |
-| GET | `/api/places/{placeId}/visits` | Visitas de un lugar (más recientes primero) |
-| POST | `/api/places/{placeId}/visits` | Crear visita en un lugar |
-| GET | `/api/visits/{id}` | Ver una visita |
-| PUT | `/api/visits/{id}` | Actualizar visita |
-| DELETE | `/api/visits/{id}` | Borrar visita |
+| POST | `/api/auth/login` | Iniciar sesión (`{ username, password }`) |
+| GET | `/api/auth/me` | Usuario de la sesión, o 401. Deja la cookie `XSRF-TOKEN` |
+| POST | `/api/auth/logout` | Cerrar sesión (204) |
+| GET / POST | `/api/places` | Listar / crear lugares. Cada lugar incluye `tripIds` y `visitYears` |
+| GET / PUT / DELETE | `/api/places/{id}` | Ver / actualizar (reemplazo completo) / borrar lugar |
+| GET / POST | `/api/places/{placeId}/visits` | Visitas de un lugar (más recientes primero) / crear visita |
+| GET / PUT / DELETE | `/api/visits/{id}` | Ver / actualizar / borrar visita |
+| GET / POST | `/api/visits/{visitId}/photos` | Fotos de una visita / subir foto (multipart) |
+| GET | `/api/photos/{id}/file`, `/preview` y `/thumbnail` | Original / vista previa de 2048 px (se genera si falta) / miniatura (si no hay, el original) |
+| PUT | `/api/photos/{id}/cover` | Marcar como portada de su visita |
+| DELETE | `/api/photos/{id}` | Borrar foto (fila y archivos) |
+| GET | `/api/trips` | Listar viajes |
+| PUT / DELETE | `/api/trips/{id}` | Editar viaje (nombre, color, forma...) / borrarlo (las visitas se quedan) |
+| POST | `/api/imports/trips` | Importar viajes ya procesados (lugares + visitas + viajes en una transacción) |
+| GET / PUT | `/api/home` | Casa (204 si no hay) / guardarla |
+| GET | `/api/stats?year=2025` | Estadísticas del resumen; sin `year`, de todo el diario |
 
 Diseño de rutas: lo que depende de un padre se crea y lista anidado (`/api/places/{placeId}/visits`); una vez creado, se accede por su propio id (`/api/visits/{id}`). Una visita no se puede mover de lugar con `PUT`.
 
-Pruebas manuales con **Postman**.
+Pruebas manuales con **Postman**: primero `GET /api/auth/me` (cookie `XSRF-TOKEN`), luego `POST /api/auth/login`; las peticiones que modifican algo llevan la cabecera `X-XSRF-TOKEN` con el valor de esa cookie.
+
+### Autenticación (`auth/`)
+- **Un único usuario**, con credenciales en `APP_USERNAME` / `APP_PASSWORD` (`AuthProperties`, validadas al arrancar: sin ellas no arranca). En memoria solo se guarda el hash (bcrypt).
+- **Sesión por cookie** (`JSESSIONID`, `HttpOnly`, `SameSite=Lax`, 30 días; `Secure` en prod). Las sesiones viven en memoria: reiniciar el backend cierra sesión.
+- **CSRF en modo SPA** (`csrf.spa()`): cookie `XSRF-TOKEN` legible desde JS y cabecera `X-XSRF-TOKEN` (la pone `apiRequest`).
+- Login propio en JSON (`AuthService`): autentica con el `AuthenticationManager`, cambia el id de sesión (fijación de sesión) y guarda el contexto en la `HttpSession`. Sin formulario de Spring ni Basic; sin sesión → **401** (`HttpStatusEntryPoint`).
+- **Fuerza bruta**: 5 fallos seguidos bloquean el login 15 minutos (`LoginAttemptService`, contador global en memoria, no por IP: detrás del proxy la IP no es fiable).
 
 ### Configuración (`src/main/resources/`)
 - `application.yaml`: común. `spring.profiles.default: dev`, usuario `diario`, contraseña por `${DB_PASSWORD}`, `jpa.hibernate.ddl-auto: validate` (el esquema es de Flyway, Hibernate solo valida), `jpa.open-in-view: false`, `spring.mvc.problemdetails.enabled: true`, subidas de hasta 25 MB (`spring.servlet.multipart`). **Sin `hibernate.jdbc.time_zone`**: esa propiedad desplazaba también los `LocalDateTime` (p. ej. `photo.taken_at`, hora local del EXIF sin zona) al convertirlos a UTC. Los `timestamptz` se guardan bien sin ella. Tampoco se pone la JVM en UTC: `@PastOrPresent` usa su reloj y rechazaría "hoy" de madrugada.
 - `app.photos.dir`: carpeta de las fotos (`PhotoStorageProperties`, validada al arrancar). En dev, `../uploads/photos` (en `.gitignore`); en prod, variable de entorno apuntando al volumen Docker.
 - `application-dev.yaml`: URL por el túnel (`localhost:5433`) y log de SQL de Hibernate.
-- `application-prod.yaml`: pendiente (fase de despliegue; se activará con `SPRING_PROFILES_ACTIVE=prod`).
+- `application.yaml` también define la sesión (`server.servlet.session.*`) y `app.auth.username/password` desde `${APP_USERNAME}` / `${APP_PASSWORD}`.
+- `application-prod.yaml`: URL `postgis-diario:5432`, `forward-headers-strategy: framework` (detrás de Funnel y Netlify), cookie de sesión `secure`, fotos en `${PHOTOS_DIR:/data/photos}`. Se activa con `SPRING_PROFILES_ACTIVE=prod` (lo pone `compose.yaml`).
 - YAML se indenta con **espacios** (2), nunca tabs: excepción a la convención general.
 
 ### Arrancar en desarrollo (Windows)
 1. **Terminal del túnel** (dejarla abierta): `ssh -L 5433:localhost:5433 borja@192.168.1.200`.
-   Comprobar desde otra terminal: `Test-NetConnection localhost -Port 5433` → `TcpTestSucceeded : True`.
-2. **Terminal del PC**, en `backend\`, cargar la contraseña sin que quede en el historial de PowerShell:
+   Comprobar desde otra terminal: `Test-NetConnection localhost -Port 5433` → `TcpTestSucceeded : True`. Si el backend falla con `Connection to localhost:5433 refused`, es que el túnel no está abierto.
+2. **Terminal del PC**, en `backend\`, cargar las variables de `backend\.env` (`DB_PASSWORD`, `APP_USERNAME`, `APP_PASSWORD`; está en `.gitignore`, plantilla en `.env.example`). **Spring no lee el `.env` solo** (Docker Compose sí); en PowerShell:
    ```powershell
-   $secure = Read-Host "Contraseña BD" -AsSecureString
-   $env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+   Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
+   	$name, $value = $_ -split '=', 2
+   	Set-Item "env:$($name.Trim())" $value.Trim()
+   }
    ```
-   La variable solo vive en esa terminal.
+   Las variables solo viven en esa terminal. En el `.env`, valores sin comillas y sin `$`.
 3. En la misma terminal: `.\mvnw.cmd spring-boot:run`. Correcto si aparece `Successfully applied N migrations` (o `Schema "public" is up to date`) y `Started DiarioViajesApplication`. Parar con `Ctrl+C`.
 - `.\mvnw.cmd compile` compila sin arrancar. `test` y `package` ejecutan el test `contextLoads`, que necesita BD (pendiente de resolver con Testcontainers).
 
 ### Pendiente en el backend (por orden)
-1. **`photo`** (en curso): entidad, subida con EXIF, miniaturas, almacenamiento tras una interfaz, cambio de portada.
-2. Endpoint de estadísticas por año para el *wrapped* (`/api/stats/{year}`, distancias con `ST_Distance`).
-3. Tests con Testcontainers + imagen PostGIS, `.env` local para no cargar la contraseña a mano en cada terminal.
-4. Opcional: endpoint GeoJSON (hoy el front pinta desde `GET /api/places`, no hace falta). CORS: no hace falta en desarrollo (proxy de Vite); en producción, servir front y API desde el mismo origen.
+1. Tests con Testcontainers + imagen PostGIS.
+2. Viajes largos con varias estancias (ver "Ideas").
+3. Opcional: endpoint GeoJSON (hoy el front pinta desde `GET /api/places`, no hace falta).
 
 ## Frontend
 
 - Proyecto en `frontend/`, creado con Vite. **Vite 8 + React 19 + TypeScript 6**, npm (Node 24).
-- Dependencias: `ol` (OpenLayers), `@tanstack/react-query` (+ devtools en desarrollo), Prettier + `eslint-config-prettier`.
-- **Estilos**: CSS Modules (`Xxx.module.css` junto al componente; compartidos en `styles/`: `form.module.css`, `buttons.module.css`). Estilo de momento **solo funcional**: el lavado de cara se hará más adelante con `impeccable`. Ojo: Vite tipa los módulos CSS como `Record<string, string>`, así que una clase inexistente no da error de tipos (sale `undefined`): buscar el nombre antiguo al renombrar clases.
+- Dependencias: `ol` (OpenLayers), `@tanstack/react-query` (+ devtools en desarrollo, la palmera de abajo a la derecha), `@fontsource-variable/archivo`, Prettier + `eslint-config-prettier`.
+- **Estilos**: CSS Modules (`Xxx.module.css` junto al componente; compartidos en `styles/`: `form.module.css`, `buttons.module.css`). Sistema visual **"Diapositiva"** (hecho con `impeccable`; tokens en `index.css`, contexto en `frontend/PRODUCT.md`): paneles como marcos de diapositiva, fechas "estampadas" en Archivo estrecha (`--stretch-stamp`), mapa como mesa de luz, amarillo Kodachrome para selección y acción principal, rojo solo para favoritos y borrar. `#root` lleva `position: relative; overflow: clip` para que las animaciones de los paneles no creen scroll. Ojo: Vite tipa los módulos CSS como `Record<string, string>`, así que una clase inexistente no da error de tipos (sale `undefined`): buscar el nombre antiguo al renombrar clases.
 
 ### Estructura (`src/`)
 | Carpeta | Contenido |
 |---|---|
-| `api/` | Llamadas HTTP. `client.ts` (`apiRequest`, `ApiError` con `status` y `fieldErrors`, `getFieldErrors`), `places.ts`, `visits.ts`, `photon.ts` |
-| `hooks/` | Un hook por query/mutación (`usePlaces`, `useSavePlace`, `useDeletePlace`, `usePlaceVisits`, `useSaveVisit`, `useDeleteVisit`, `usePlaceSearch`, `useReverseGeocode`) y utilidades (`useDebouncedValue`) |
-| `components/` | `MapView`, `SidePanel`, `PlacePanel`, `PlaceForm`, `VisitForm`, `VisitList`, `VisitItem`, `SearchBox` |
-| `types/` | Tipos del dominio (`place`, `visit`, `geo`, `search`), espejo de los DTO del backend |
-| `map/` | Estilos de OpenLayers (`pinStyles.ts`: favorito = estrella, wishlist = círculo hueco, seleccionado = más grande; pin provisional discontinuo) |
-| `utils/` | Formato y conversión de fechas imprecisas (`formatVisitDate`, `visitDateInput`) |
+| `api/` | Llamadas HTTP. `client.ts` (`apiRequest` con cabecera CSRF, `ApiError` con `status` y `fieldErrors`, `getFieldErrors`), uno por recurso (`auth`, `places`, `visits`, `photos`, `trips`, `home`, `stats`) y `photon.ts` |
+| `hooks/` | Un hook por query/mutación (`usePlaces`, `useSaveXxx`, `useDeleteXxx`, `useTrips`, `useStats`, `useHome`, `useCurrentUser`, `useLogin`, `useLogout`...) y utilidades (`useDebouncedValue`, `useYearTimeline`, `useCountUp`) |
+| `components/` | Mapa y paneles (`MapView`, `SidePanel`, `PlacePanel`, `VisitGrid`, `VisitDetail`, `PhotoGallery`, `PhotoViewer`...), viajes (`TripLegend`, `TripsPanel`, `TripForm`), importación (`ImportPanel`, `TripImportReview`, `ImportHomeSuggestion`), línea de tiempo (`YearTimeline`), resumen (`Wrapped`, `wrappedSlides`, `WrappedParts`, `HomePicker`) y login (`AuthGate`, `LoginScreen`) |
+| `types/` | Tipos del dominio, espejo de los DTO del backend |
+| `map/` | Estilos de OpenLayers: `pinStyles.ts` (chinchetas por viaje con su color y forma; seleccionada más grande; atenuada fuera del filtro), `placeFilter.ts` (`MapFilter`: viaje + año + modo acumulado), `markers.ts`, `slideStyles.ts` |
+| `timeline/` | `googleTimeline.ts`: lectura de la Cronología de Google Maps **en el navegador** (el archivo nunca se sube) |
+| `utils/` | Fechas imprecisas (`formatVisitDate`, `visitDateInput`), `formatDateRange`, `distanceKm` |
 
 ### Convenciones y patrones
 - **TanStack Query** para todo el estado del servidor. Claves jerárquicas (`["places"]`, `["places", id, "visits"]`). Hooks de alta/edición combinados (`useSaveXxx(id | null)`). Las mutaciones invalidan sus queries en `onSuccess` y **devuelven la promesa** para seguir en `isPending` hasta el refetch; **excepción**: si el refetch desmonta el componente que llamó a `mutate` (borrar el lugar abierto), no se espera, porque los callbacks de `mutate` no se ejecutan en componentes desmontados.
@@ -239,7 +272,11 @@ Pruebas manuales con **Postman**.
 - **Formularios** controlados, errores por campo del 400 con `aria-invalid`. Confirmaciones de borrado dentro del panel, sin `confirm()` nativo.
 - **Valores sugeridos derivados, no sincronizados con efectos**: en el alta, ciudad y país muestran la geocodificación inversa hasta que el usuario edita ese campo (`editedFields`); en la edición nunca se consulta.
 - **Servicios externos adaptados a tipos propios**: `api/photon.ts` traduce el GeoJSON de Photon a `SearchResult`; el resto de la app no conoce su formato. Se llama con `fetch` directo (no `apiRequest`: su `Content-Type` provocaría un preflight CORS y su manejo de errores es el de nuestro backend).
-- Fechas locales construidas por partes (evitar `new Date("2024-05-01")`, que es UTC). Nombres de país con `Intl.DisplayNames` y fechas con `Intl.DateTimeFormat` (en español).
+- Fechas locales construidas por partes (evitar `new Date("2024-05-01")`, que es UTC). Nombres de país con `Intl.DisplayNames` y fechas con `Intl.DateTimeFormat` (en español). Windows no tiene emojis de banderas: se usan chips con el código de país.
+- **Login**: `AuthGate` envuelve la app en `main.tsx` (sin sesión → `LoginScreen`). Cualquier 401 (`QueryCache`/`MutationCache.onError`) pone `["auth"]` a `null` y vuelve al login. Las queries no reintentan errores 4xx. Al salir se borra la caché y se vuelve a pedir `/api/auth/me` (Spring borra el token CSRF al hacer logout).
+- **Filtros del mapa**: viaje (leyenda) y año (línea de tiempo) se combinan en un `MapFilter` memoizado. Lo filtrado se **atenúa** (no desaparece); la chincheta seleccionada nunca se atenúa. Al reproducir la línea de tiempo, modo acumulado: los años futuros se ocultan y los pasados se atenúan.
+- **Resumen (*wrapped*)**: `<dialog>` nativo con `showModal` (foco y Escape gratis), diapositivas tipo stories (tercio izquierdo retrocede, resto avanza, flechas del teclado). Solo se muestran las diapositivas con datos. Contadores con `requestAnimationFrame`; todas las animaciones respetan `prefers-reduced-motion`. Se abre desde la línea de tiempo: del año filtrado o de todo.
+- Fast Refresh: un archivo `.tsx` que exporta componentes no debe exportar también funciones/constantes (por eso `WrappedParts.tsx` va aparte de `wrappedSlides.tsx`).
 
 ### Búsqueda y geocodificación: Photon
 - **Photon** (`photon.komoot.io`, datos de OSM), llamado **desde el front**. Elegido frente a Nominatim porque permite autocompletar mientras se escribe (Nominatim lo prohíbe por su política de uso).
@@ -253,11 +290,43 @@ Pruebas manuales con **Postman**.
 - Prettier: tabs, comillas dobles, punto y coma, `trailingComma: "all"`, `printWidth: 100`.
 - Finales de línea **LF** (`"files.eol": "\n"` en el `settings.json` de VS Code; `.vscode/` está en `.gitignore`, así que es configuración local).
 - `npm install` siempre **dentro de `frontend\`**: instalar en la raíz duplicó React ("Invalid hook call").
+- Icono propio (diapositiva con chincheta amarilla): `public/favicon.svg`, `apple-touch-icon.png`, `icon-192/512.png` y `manifest.webmanifest`.
 
 ## Fotos
+- ✅ Subida desde la web, lectura de EXIF (GPS y fecha), miniaturas y portada por visita.
+- **Tres tamaños** (`PhotoResizer`, una sola decodificación): original intacto, **vista previa** (2048 px de lado mayor, para el visor) y **miniatura** (480 px, para la galería). Nunca se amplía una foto pequeña.
+- La vista previa **no tiene columna**: su ruta se deriva del original (`<uuid>.jpg` → `<uuid>-preview.jpg`). Como dev y prod comparten BD pero no disco, cada entorno la genera al vuelo la primera vez que se pide si no existe (así también se cubren las fotos anteriores). Se escribe en un temporal y se mueve de forma atómica.
+- El visor muestra la miniatura desenfocada mientras llega la vista previa y precarga la anterior y la siguiente. "Ver original" abre el archivo completo.
+- En el móvil (`pointer: coarse`) hay dos botones: "Hacer foto" (`capture="environment"`) y "Elegir de la galería". `accept` se queda en `image/jpeg,image/png` a propósito: así iOS convierte los HEIC a JPEG.
+- Las fotos hechas desde la web pueden llegar sin GPS en el EXIF: se deja `photo.geom` a `null` (no se inventa con la posición del lugar).
+- Almacenamiento en **disco local** detrás de la interfaz `PhotoStorage` (`LocalPhotoStorage`): en dev `../uploads/photos`, en prod el volumen Docker `diario-photos` (`/data/photos`). Se podría cambiar a S3/MinIO sin tocar el resto.
+- Las fotos se sirven por el backend (`/api/photos/{id}/...`), así que también exigen sesión.
 
-- Subida desde la web, lectura de EXIF (GPS y fecha) y generación de miniaturas.
-- Almacenamiento propuesto para empezar: **disco local del NUC** (volumen Docker), detrás de una interfaz en el backend para poder cambiarlo luego a S3/MinIO sin reescribir. Pendiente de confirmar por Borja.
+---
+
+## Despliegue
+
+Guía paso a paso (con cada comando explicado): **`docs/despliegue.md`**.
+
+```
+Navegador ──► <sitio>.netlify.app ──┬─ frontend (estático)
+                                    └─ /api/* ──► https://nuc.<tailnet>.ts.net (Tailscale Funnel)
+                                                    └─► 127.0.0.1:8090 ── diario-backend (Docker) ──► postgis-diario
+```
+
+- **Frontend en Netlify**: `netlify.toml` en la raíz (`base = "frontend"`). Al compilar, `frontend/scripts/netlifyRedirects.mjs` genera `dist/_redirects` con un proxy `/api/*` → `BACKEND_URL` (variable de entorno de Netlify, para no escribir la URL del NUC en el repo). Para el navegador todo es el mismo dominio: sin CORS y con la cookie de sesión funcionando. Cada `git push` a `main` redespliega. El distintivo "Powered by Netlify" está desactivado en *Project configuration → General*.
+- **Backend en el NUC**: repo clonado en `~/servicios/diario-viajes-gis`; en `backend/`, `Dockerfile` (multi-stage: Maven → JRE, usuario sin privilegios, caché de `~/.m2`), `compose.yaml` (servicio `diario-backend`, `env_file: .env`, volumen `diario-photos`, red externa `backend`, puerto solo en `127.0.0.1:8090`) y `.env` (no versionado). Actualizar: `git pull` + `docker compose up -d --build`.
+- **Tailscale Funnel** publica `127.0.0.1:8090` en `https://nuc.<tailnet>.ts.net` (443). Los demás servicios del NUC en Tailscale (10000, 8443) siguen solo para la tailnet.
+- Subidas por el proxy de Netlify comprobadas con una foto de 20,3 MB desde el móvil con datos (dic 2026): sin problema. El límite real es el del backend (25 MB por archivo).
+
+### Copias de seguridad
+- Las hace el script `~/backups/backup-postgres.sh` del NUC (crontab de `borja`, cada noche a las 3:10), compartido con los otros servicios del NUC. Avisa a Uptime Kuma y por Telegram si todo va bien.
+- Del diario guarda:
+  - **Base de datos:** `pg_dump` de `diario_viajes` → `~/backups/postgres/diario-AAAA-MM-DD.sql.gz`. Se rota a 14 días, en local y en Drive.
+  - **Fotos:** copia incremental del volumen `backend_diario-photos` (Compose antepone el nombre de la carpeta) → `~/backups/diario-photos`. Sin rotación: una foto borrada en la app se queda en la copia.
+  - **Configuración:** los `.env` de `postgis-diario` y del backend, y el `docker-compose.yml` de la BD, dentro de `~/backups/config/config-AAAA-MM-DD.tar.gz`.
+- Todo se sube cifrado a Google Drive con `rclone` (remoto `gdrive-crypt`: carpetas `postgres`, `config` y `diario-photos`).
+- Pendiente: probar una restauración en una base temporal.
 
 ---
 
@@ -265,12 +334,11 @@ Pruebas manuales con **Postman**.
 
 1. **Infraestructura:** ✅ PostGIS en el NUC funcionando.
 2. **Base de datos:** ✅ esquema v1 (`place`, `visit`, `photo`) diseñado por Borja, revisado con Claude y probado en pgAdmin (restricciones verificadas).
-3. **Backend:** 🚧 proyecto creado, configurado y conectado a la BD con Flyway. ✅ CRUD de lugares y de visitas, ✅ manejo de errores con `ProblemDetail`. Falta: fotos (subida con EXIF y miniaturas), estadísticas.
-4. **Frontend:** 🚧 ✅ mapa con pines (estilos por estado y encuadre inicial), ficha de lugar con visitas, alta/edición/borrado de lugares y de visitas (fechas imprecisas), pin provisional, búsqueda con Photon y autorrelleno de ciudad/país. Siguiente: **fotos** (galería y subida) y después **filtro por año**. Más adelante: lavado de cara con `impeccable`.
-5. **Despliegue** en el NUC (contenedores en la red `backend`) y acceso desde el móvil como PWA.
-6. **Extras** y copias de seguridad.
-
-Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup nocturno que ya existe en el NUC.
+3. **Backend:** ✅ CRUD de lugares, visitas y viajes, fotos (EXIF, miniaturas, portada), importación de viajes, casa, estadísticas del resumen, autenticación. Falta: tests con Testcontainers.
+4. **Frontend:** ✅ mapa con chinchetas por viaje, fichas de lugar con visitas y fotos, búsqueda con Photon, importación de la Cronología de Google Maps, leyenda y filtro por viaje, línea de tiempo por años, resumen anual, login, sistema visual "Diapositiva".
+5. **Despliegue:** ✅ backend en Docker en el NUC + Tailscale Funnel, frontend en Netlify (nov 2026). PWA: de momento solo manifest e iconos.
+6. **Copias de seguridad:** ✅ base de datos, fotos y configuración en el backup nocturno del NUC, subido cifrado a Google Drive (dic 2026). Falta probar una restauración.
+7. **Extras.**
 
 ---
 
@@ -290,18 +358,24 @@ Pendiente a futuro: incluir la base `diario_viajes` y las fotos en el backup noc
 - Borja programa; Claude supervisa.
 - Modelo de datos v1: `place` / `visit` / `photo` (detalle en la sección "Modelo de datos").
 - Errores de la API con `ProblemDetail` y un `@RestControllerAdvice` por clases base.
-- Frontend: Vite + React 19 + TS, TanStack Query para el estado del servidor, CSS Modules (estética con `impeccable` más adelante).
+- Frontend: Vite + React 19 + TS, TanStack Query para el estado del servidor, CSS Modules con el sistema visual "Diapositiva" (hecho con `impeccable`).
 - Búsqueda y geocodificación inversa con Photon, llamado desde el front.
 - Fechas imprecisas: fecha única + precisión (`DAY` / `MONTH` / `YEAR`).
 - Wishlist y favoritos como booleanos en `place`.
 - Portada de visita con `is_cover` + índice único parcial; el cambio de portada lo gestiona el backend.
-- Backend: Java 21, Spring Boot 4.2, Maven. Migraciones con Flyway (funcionando, esquema en v3).
+- Backend: Java 21, Spring Boot 4.2, Maven. Migraciones con Flyway (esquema en V6).
 - Configuración por perfiles (`dev` por defecto, `prod` para el NUC) y contraseña siempre por variable de entorno.
 - Backend organizado por funcionalidad; Lombok sí (sin `@Data` en entidades); servicios sin interfaz; DTOs como `record`; relaciones `LAZY`.
 - API con rutas mixtas (anidadas para crear/listar hijos, planas por id para el resto).
+- Viajes (`trip`) con chincheta propia (color + forma); visitas sin viaje permitidas.
+- Kilómetros del resumen: ida y vuelta desde casa por viaje (tabla `home`).
+- Importación de la Cronología de Google procesada en el navegador; al backend solo llega el resultado.
+- Fotos en disco local del NUC (volumen Docker) tras la interfaz `PhotoStorage`.
+- Autenticación: un usuario, sesión por cookie + CSRF, credenciales por variables de entorno.
+- Despliegue: frontend en Netlify con proxy `/api`, backend y BD en el NUC, backend publicado con Tailscale Funnel.
 
 **Pendientes**
 - PWA vs React Native.
-- `trip` y `tag` (fuera de la v1).
-- Almacenamiento de fotos (disco local vs S3/MinIO).
-- Autenticación (uso personal vs compartido con otras personas).
+- `tag` (etiquetas).
+- Cómo modelar viajes largos con varias estancias.
+- Autenticación para varias personas (hoy, un único usuario).

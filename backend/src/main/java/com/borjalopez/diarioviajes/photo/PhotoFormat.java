@@ -28,6 +28,14 @@ public enum PhotoFormat {
 				.findFirst();
 	}
 
+	// Para las fotos ya guardadas: su formato se comprobó al subirlas y quedó en mime_type
+	public static PhotoFormat fromMimeType(String mimeType) {
+		return Arrays.stream(values())
+				.filter(format -> format.mimeType.equals(mimeType))
+				.findFirst()
+				.orElseThrow(() -> new IllegalStateException("Tipo de foto desconocido: " + mimeType));
+	}
+
 	private static boolean startsWith(byte[] data, byte[] prefix) {
 		return data.length >= prefix.length
 				&& Arrays.equals(data, 0, prefix.length, prefix, 0, prefix.length);

@@ -254,5 +254,4 @@ docker compose up -d --build
 
 ## Pendiente (no bloquea)
 
-- Meter el volumen `diario-photos` en el backup nocturno del NUC, junto con la base de datos.
 - Si un día quieres un dominio propio, Netlify lo permite en **Domain management**.

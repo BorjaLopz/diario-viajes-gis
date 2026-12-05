@@ -78,6 +78,25 @@
 	box-shadow: 0 12px 48px rgb(0 0 0 / 50%);
 }
 
+/*
+ * Miniatura ampliada mientras descarga la vista previa. Ocupa todo el escenario (una miniatura
+ * de 480 px no crecería sola) y va algo desenfocada para que se note que aún está cargando.
+ */
+.placeholder {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	filter: blur(6px);
+}
+
+/* La vista previa se descarga fuera del flujo y sin verse hasta que está completa */
+.loading {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
 .iconButton {
 	display: grid;
 	place-items: center;
@@ -148,6 +167,13 @@
 .button:hover,
 .quietDanger:hover {
 	background: rgb(255 255 255 / 10%);
+}
+
+/* Enlace con aspecto de botón: abre el original a resolución completa en otra pestaña */
+.linkButton {
+	display: inline-flex;
+	align-items: center;
+	text-decoration: none;
 }
 
 .quietDanger {
